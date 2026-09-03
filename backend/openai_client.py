@@ -1,14 +1,10 @@
 import json
-import os
-from pathlib import Path
 
-from dotenv import load_dotenv
 from openai import OpenAI
 from pydantic import ValidationError
 
+from config import get_settings
 from schemas import FlashcardsOut, QuizOut, StudyPlanOut
-
-load_dotenv(Path(__file__).parent / ".env", override=True)
 
 FLASHCARD_PROMPT = (
     "You are a flashcard generator. Given notes, respond with ONLY a JSON object "
@@ -36,7 +32,7 @@ STUDY_PLAN_PROMPT = (
 
 
 def _get_client() -> OpenAI:
-    api_key = os.getenv("OPENAI_API_KEY", "")
+    api_key = get_settings().openai_api_key
     if not api_key:
         raise ValueError("OPENAI_API_KEY is not set in environment")
     return OpenAI(api_key=api_key)
@@ -47,14 +43,15 @@ def _call_openai(system_prompt: str, content: str) -> dict:
 
     Raises ValueError on non-JSON or empty responses.
     """
+    settings = get_settings()
     client = _get_client()
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model=settings.openai_model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": content},
         ],
-        temperature=0.3,
+        temperature=settings.openai_temperature,
     )
     raw = response.choices[0].message.content or ""
     try:
