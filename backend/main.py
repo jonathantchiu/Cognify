@@ -1,8 +1,12 @@
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from sqlalchemy import inspect, text
-
+import migrations
+from config import get_settings
 from database import Base, engine, get_db
 from models import FlashcardSet, Note, NoteGroup, QuizSet, StudyPlan
 from openai import OpenAIError
@@ -19,37 +23,28 @@ from schemas import (
     StudyPlanOut,
 )
 
-app = FastAPI()
-
-
-@app.on_event("startup")
-def on_startup():
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
-    _add_group_id_columns()
+    migrations.run_all(engine)
+    yield
 
 
-def _add_group_id_columns():
-    """Add group_id column to study tables if missing (no-op once applied)."""
-    inspector = inspect(engine)
-    tables = ["flashcard_sets", "quiz_sets", "study_plans"]
-    with engine.begin() as conn:
-        for table in tables:
-            if not inspector.has_table(table):
-                continue
-            columns = [c["name"] for c in inspector.get_columns(table)]
-            if "group_id" not in columns:
-                conn.execute(text(
-                    f"ALTER TABLE {table} ADD COLUMN group_id INTEGER "
-                    f"REFERENCES note_groups(id) ON DELETE CASCADE"
-                ))
-            if "note_id" in columns:
-                conn.execute(text(
-                    f"ALTER TABLE {table} ALTER COLUMN note_id DROP NOT NULL"
-                ))
+app = FastAPI(title="Cognify API", version="0.2.0", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/api/health")
-def health():
+def health(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database unavailable")
     return {"ok": True}
 
 
