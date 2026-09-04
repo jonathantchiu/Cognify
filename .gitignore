@@ -4,3 +4,7 @@ backend/.venv
 server/.venv
 node_modules
 __pycache__
+backend/.pytest_cache
+backend/.ruff_cache
+.pytest_cache
+.ruff_cache
