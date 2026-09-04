@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from openai import OpenAIError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -9,7 +10,6 @@ import migrations
 from config import get_settings
 from database import Base, engine, get_db
 from models import FlashcardSet, Note, NoteGroup, QuizSet, StudyPlan
-from openai import OpenAIError
 from openai_client import create_flashcards, create_quiz, create_study_plan
 from schemas import (
     FlashcardSetOut,
@@ -22,6 +22,7 @@ from schemas import (
     QuizOut,
     StudyPlanOut,
 )
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -44,7 +45,7 @@ def health(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
     except Exception:
-        raise HTTPException(status_code=503, detail="Database unavailable")
+        raise HTTPException(status_code=503, detail="Database unavailable") from None
     return {"ok": True}
 
 
@@ -99,9 +100,9 @@ def generate_flashcards(note_id: int, db: Session = Depends(get_db)):
     try:
         result = create_flashcards(note.content)
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}")
+        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
     flashcard_set = FlashcardSet(note_id=note.id, json_data=result.model_dump())
     db.add(flashcard_set)
@@ -128,7 +129,7 @@ def get_latest_flashcards(note_id: int, db: Session = Depends(get_db)):
     try:
         return FlashcardsOut.model_validate(latest.json_data)
     except ValueError:
-        raise HTTPException(status_code=500, detail="Stored flashcards are invalid")
+        raise HTTPException(status_code=500, detail="Stored flashcards are invalid") from None
 
 
 @app.get("/api/notes/{note_id}/flashcards/history", response_model=list[FlashcardSetOut])
@@ -173,9 +174,9 @@ def generate_quiz(note_id: int, db: Session = Depends(get_db)):
     try:
         result = create_quiz(note.content)
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}")
+        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
     quiz_set = QuizSet(note_id=note.id, json_data=result.model_dump())
     db.add(quiz_set)
@@ -202,7 +203,7 @@ def get_latest_quiz(note_id: int, db: Session = Depends(get_db)):
     try:
         return QuizOut.model_validate(latest.json_data)
     except ValueError:
-        raise HTTPException(status_code=500, detail="Stored quiz is invalid")
+        raise HTTPException(status_code=500, detail="Stored quiz is invalid") from None
 
 
 # ── Study Plan endpoints ────────────────────────────────────────
@@ -216,9 +217,9 @@ def generate_study_plan(note_id: int, db: Session = Depends(get_db)):
     try:
         result = create_study_plan(note.content)
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}")
+        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
     plan = StudyPlan(note_id=note.id, json_data=result.model_dump())
     db.add(plan)
@@ -245,7 +246,7 @@ def get_latest_study_plan(note_id: int, db: Session = Depends(get_db)):
     try:
         return StudyPlanOut.model_validate(latest.json_data)
     except ValueError:
-        raise HTTPException(status_code=500, detail="Stored study plan is invalid")
+        raise HTTPException(status_code=500, detail="Stored study plan is invalid") from None
 
 
 # ── Group endpoints ─────────────────────────────────────────────
@@ -301,9 +302,9 @@ def generate_group_flashcards(group_id: int, db: Session = Depends(get_db)):
     try:
         result = create_flashcards(_combined_content(group))
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}")
+        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
     flashcard_set = FlashcardSet(group_id=group.id, json_data=result.model_dump())
     db.add(flashcard_set)
@@ -326,7 +327,7 @@ def get_latest_group_flashcards(group_id: int, db: Session = Depends(get_db)):
     try:
         return FlashcardsOut.model_validate(latest.json_data)
     except ValueError:
-        raise HTTPException(status_code=500, detail="Stored flashcards are invalid")
+        raise HTTPException(status_code=500, detail="Stored flashcards are invalid") from None
 
 
 @app.post("/api/groups/{group_id}/quiz", response_model=QuizOut)
@@ -335,9 +336,9 @@ def generate_group_quiz(group_id: int, db: Session = Depends(get_db)):
     try:
         result = create_quiz(_combined_content(group))
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}")
+        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
     quiz_set = QuizSet(group_id=group.id, json_data=result.model_dump())
     db.add(quiz_set)
@@ -360,7 +361,7 @@ def get_latest_group_quiz(group_id: int, db: Session = Depends(get_db)):
     try:
         return QuizOut.model_validate(latest.json_data)
     except ValueError:
-        raise HTTPException(status_code=500, detail="Stored quiz is invalid")
+        raise HTTPException(status_code=500, detail="Stored quiz is invalid") from None
 
 
 @app.post("/api/groups/{group_id}/study-plan", response_model=StudyPlanOut)
@@ -369,9 +370,9 @@ def generate_group_study_plan(group_id: int, db: Session = Depends(get_db)):
     try:
         result = create_study_plan(_combined_content(group))
     except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}")
+        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
     plan_row = StudyPlan(group_id=group.id, json_data=result.model_dump())
     db.add(plan_row)
@@ -394,4 +395,4 @@ def get_latest_group_study_plan(group_id: int, db: Session = Depends(get_db)):
     try:
         return StudyPlanOut.model_validate(latest.json_data)
     except ValueError:
-        raise HTTPException(status_code=500, detail="Stored study plan is invalid")
+        raise HTTPException(status_code=500, detail="Stored study plan is invalid") from None

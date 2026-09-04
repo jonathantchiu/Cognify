@@ -16,7 +16,8 @@ FLASHCARD_PROMPT = (
 QUIZ_PROMPT = (
     "You are a quiz generator. Given notes, create a multiple-choice quiz. "
     "Respond with ONLY a JSON object in this exact format: "
-    '{"quiz": [{"question": "...", "choices": ["choice 1", "choice 2", "choice 3", "choice 4"], "answer": "choice 1"}]} '
+    '{"quiz": [{"question": "...", "choices": ["choice 1", "choice 2", "choice 3", "choice 4"], '
+    '"answer": "choice 1"}]} '
     "Each item must have exactly 4 choices as plain text (no A/B/C/D prefixes). "
     "The answer field must be the EXACT full text of the correct choice. "
     "No markdown, no extra text, only the JSON object."
@@ -57,7 +58,7 @@ def _call_openai(system_prompt: str, content: str) -> dict:
     try:
         return json.loads(raw)
     except json.JSONDecodeError as e:
-        raise ValueError(f"AI returned non-JSON output: {e}. Raw: {raw[:200]}")
+        raise ValueError(f"AI returned non-JSON output: {e}. Raw: {raw[:200]}") from e
 
 
 def create_flashcards(content: str) -> FlashcardsOut:
@@ -65,7 +66,7 @@ def create_flashcards(content: str) -> FlashcardsOut:
     try:
         return FlashcardsOut.model_validate(data)
     except ValidationError as e:
-        raise ValueError(f"AI JSON did not match expected schema: {e}")
+        raise ValueError(f"AI JSON did not match expected schema: {e}") from e
 
 
 def create_quiz(content: str) -> QuizOut:
@@ -73,7 +74,7 @@ def create_quiz(content: str) -> QuizOut:
     try:
         return QuizOut.model_validate(data)
     except ValidationError as e:
-        raise ValueError(f"AI JSON did not match expected schema: {e}")
+        raise ValueError(f"AI JSON did not match expected schema: {e}") from e
 
 
 def create_study_plan(content: str) -> StudyPlanOut:
@@ -81,4 +82,4 @@ def create_study_plan(content: str) -> StudyPlanOut:
     try:
         return StudyPlanOut.model_validate(data)
     except ValidationError as e:
-        raise ValueError(f"AI JSON did not match expected schema: {e}")
+        raise ValueError(f"AI JSON did not match expected schema: {e}") from e
