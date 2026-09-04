@@ -1,10 +1,16 @@
 import json
+import logging
 
 from openai import OpenAI
 from pydantic import ValidationError
 
 from config import get_settings
 from schemas import FlashcardsOut, QuizOut, StudyPlanOut
+
+logger = logging.getLogger(__name__)
+
+# How many times to re-ask the model when it returns something that is not valid JSON.
+MAX_JSON_RETRIES = 1
 
 FLASHCARD_PROMPT = (
     "You are a flashcard generator. Given notes, respond with ONLY a JSON object "
@@ -42,23 +48,35 @@ def _get_client() -> OpenAI:
 def _call_openai(system_prompt: str, content: str) -> dict:
     """Send a prompt to OpenAI and return parsed JSON dict.
 
-    Raises ValueError on non-JSON or empty responses.
+    Uses JSON mode so the model is constrained to emit a JSON object. If the
+    response still fails to parse, the request is retried up to
+    ``MAX_JSON_RETRIES`` times before raising ValueError.
     """
     settings = get_settings()
     client = _get_client()
-    response = client.chat.completions.create(
-        model=settings.openai_model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": content},
-        ],
-        temperature=settings.openai_temperature,
-    )
-    raw = response.choices[0].message.content or ""
-    try:
-        return json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise ValueError(f"AI returned non-JSON output: {e}. Raw: {raw[:200]}") from e
+    last_error: Exception | None = None
+
+    for attempt in range(MAX_JSON_RETRIES + 1):
+        response = client.chat.completions.create(
+            model=settings.openai_model,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": content},
+            ],
+            temperature=settings.openai_temperature,
+            response_format={"type": "json_object"},
+        )
+        raw = response.choices[0].message.content or ""
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError as e:
+            last_error = e
+            logger.warning(
+                "OpenAI returned non-JSON output (attempt %d/%d): %s",
+                attempt + 1, MAX_JSON_RETRIES + 1, raw[:200],
+            )
+
+    raise ValueError(f"AI returned non-JSON output: {last_error}")
 
 
 def create_flashcards(content: str) -> FlashcardsOut:
