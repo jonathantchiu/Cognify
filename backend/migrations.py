@@ -29,5 +29,21 @@ def add_group_id_columns(engine: Engine) -> None:
                 ))
 
 
+def add_note_updated_at(engine: Engine) -> None:
+    """Add notes.updated_at, backfilled from created_at (no-op once applied)."""
+    inspector = inspect(engine)
+    if not inspector.has_table("notes"):
+        return
+    columns = [c["name"] for c in inspector.get_columns("notes")]
+    if "updated_at" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE notes ADD COLUMN updated_at TIMESTAMPTZ DEFAULT NOW()"
+        ))
+        conn.execute(text("UPDATE notes SET updated_at = created_at"))
+
+
 def run_all(engine: Engine) -> None:
     add_group_id_columns(engine)
+    add_note_updated_at(engine)

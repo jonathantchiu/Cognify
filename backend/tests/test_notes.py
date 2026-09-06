@@ -28,3 +28,9 @@ def test_get_update_delete_note(client, note):
 
     assert client.delete(f"/api/notes/{nid}").status_code == 204
     assert client.get(f"/api/notes/{nid}").status_code == 404
+
+
+def test_update_bumps_updated_at(client, note):
+    assert note["updated_at"] is not None
+    res = client.put(f"/api/notes/{note['id']}", json={"title": "New", "content": "c"})
+    assert res.json()["updated_at"] >= note["updated_at"]
