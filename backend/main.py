@@ -1,6 +1,6 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -10,12 +10,10 @@ from config import get_settings
 from database import Base, engine, get_db
 from deps import combined_content, get_group_or_404, get_note_or_404
 from models import Note, NoteGroup
-from routers import notes
+from routers import groups, notes
 from schemas import (
     FlashcardSetOut,
     FlashcardsOut,
-    GroupCreate,
-    GroupOut,
     QuizOut,
     StudyPlanOut,
 )
@@ -37,6 +35,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(notes.router)
+app.include_router(groups.router)
 
 
 @app.get("/api/health")
@@ -91,38 +90,6 @@ def get_latest_study_plan(note: Note = Depends(get_note_or_404), db: Session = D
 
 
 # ── Group endpoints ─────────────────────────────────────────────
-
-
-@app.post("/api/groups", response_model=GroupOut, status_code=status.HTTP_201_CREATED)
-def create_group(payload: GroupCreate, db: Session = Depends(get_db)):
-    notes = db.query(Note).filter(Note.id.in_(payload.note_ids)).all()
-    if len(notes) != len(payload.note_ids):
-        raise HTTPException(status_code=404, detail="One or more notes not found")
-
-    group = NoteGroup(name=payload.name)
-    group.notes = notes
-    db.add(group)
-    db.commit()
-    db.refresh(group)
-    return group
-
-
-@app.get("/api/groups", response_model=list[GroupOut])
-def list_groups(db: Session = Depends(get_db)):
-    return db.query(NoteGroup).order_by(NoteGroup.created_at.desc()).all()
-
-
-@app.get("/api/groups/{group_id}", response_model=GroupOut)
-def get_group(group: NoteGroup = Depends(get_group_or_404)):
-    return group
-
-
-@app.delete("/api/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_group(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    db.delete(group)
-    db.commit()
 
 
 @app.post("/api/groups/{group_id}/flashcards", response_model=FlashcardsOut)
