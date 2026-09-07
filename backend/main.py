@@ -8,16 +8,7 @@ from sqlalchemy.orm import Session
 import migrations
 from config import get_settings
 from database import Base, engine, get_db
-from deps import combined_content, get_group_or_404, get_note_or_404
-from models import Note, NoteGroup
-from routers import groups, notes
-from schemas import (
-    FlashcardSetOut,
-    FlashcardsOut,
-    QuizOut,
-    StudyPlanOut,
-)
-from services import study
+from routers import groups, notes, study
 
 
 @asynccontextmanager
@@ -36,99 +27,13 @@ app.add_middleware(
 )
 app.include_router(notes.router)
 app.include_router(groups.router)
+app.include_router(study.router)
 
 
-@app.get("/api/health")
+@app.get("/api/health", tags=["meta"])
 def health(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
     except Exception:
         raise HTTPException(status_code=503, detail="Database unavailable") from None
     return {"ok": True}
-
-
-@app.post("/api/notes/{note_id}/flashcards", response_model=FlashcardsOut)
-def generate_flashcards(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return study.generate(study.FLASHCARDS, db, note.content, note_id=note.id)
-
-
-@app.get("/api/notes/{note_id}/flashcards/latest", response_model=FlashcardsOut)
-def get_latest_flashcards(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return study.latest(study.FLASHCARDS, db, note_id=note.id)
-
-
-@app.get("/api/notes/{note_id}/flashcards/history", response_model=list[FlashcardSetOut])
-def list_flashcard_history(
-    note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)
-):
-    return [
-        FlashcardSetOut(
-            id=row.id, note_id=row.note_id, created_at=row.created_at, flashcards=data.flashcards
-        )
-        for row, data in study.history(study.FLASHCARDS, db, note_id=note.id)
-    ]
-
-
-@app.post("/api/notes/{note_id}/quiz", response_model=QuizOut)
-def generate_quiz(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return study.generate(study.QUIZ, db, note.content, note_id=note.id)
-
-
-@app.get("/api/notes/{note_id}/quiz/latest", response_model=QuizOut)
-def get_latest_quiz(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return study.latest(study.QUIZ, db, note_id=note.id)
-
-
-@app.post("/api/notes/{note_id}/study-plan", response_model=StudyPlanOut)
-def generate_study_plan(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return study.generate(study.STUDY_PLAN, db, note.content, note_id=note.id)
-
-
-@app.get("/api/notes/{note_id}/study-plan/latest", response_model=StudyPlanOut)
-def get_latest_study_plan(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return study.latest(study.STUDY_PLAN, db, note_id=note.id)
-
-
-# ── Group endpoints ─────────────────────────────────────────────
-
-
-@app.post("/api/groups/{group_id}/flashcards", response_model=FlashcardsOut)
-def generate_group_flashcards(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    return study.generate(study.FLASHCARDS, db, combined_content(group), group_id=group.id)
-
-
-@app.get("/api/groups/{group_id}/flashcards/latest", response_model=FlashcardsOut)
-def get_latest_group_flashcards(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    return study.latest(study.FLASHCARDS, db, group_id=group.id)
-
-
-@app.post("/api/groups/{group_id}/quiz", response_model=QuizOut)
-def generate_group_quiz(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    return study.generate(study.QUIZ, db, combined_content(group), group_id=group.id)
-
-
-@app.get("/api/groups/{group_id}/quiz/latest", response_model=QuizOut)
-def get_latest_group_quiz(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    return study.latest(study.QUIZ, db, group_id=group.id)
-
-
-@app.post("/api/groups/{group_id}/study-plan", response_model=StudyPlanOut)
-def generate_group_study_plan(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    return study.generate(study.STUDY_PLAN, db, combined_content(group), group_id=group.id)
-
-
-@app.get("/api/groups/{group_id}/study-plan/latest", response_model=StudyPlanOut)
-def get_latest_group_study_plan(
-    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
-):
-    return study.latest(study.STUDY_PLAN, db, group_id=group.id)
