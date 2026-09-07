@@ -2,7 +2,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from openai import OpenAIError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -10,8 +9,7 @@ import migrations
 from config import get_settings
 from database import Base, engine, get_db
 from deps import combined_content, get_group_or_404, get_note_or_404
-from models import FlashcardSet, Note, NoteGroup, QuizSet, StudyPlan
-from openai_client import create_flashcards, create_quiz, create_study_plan
+from models import Note, NoteGroup
 from schemas import (
     FlashcardSetOut,
     FlashcardsOut,
@@ -23,6 +21,7 @@ from schemas import (
     QuizOut,
     StudyPlanOut,
 )
+from services import study
 
 
 @asynccontextmanager
@@ -88,138 +87,44 @@ def delete_note(note: Note = Depends(get_note_or_404), db: Session = Depends(get
 
 @app.post("/api/notes/{note_id}/flashcards", response_model=FlashcardsOut)
 def generate_flashcards(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    try:
-        result = create_flashcards(note.content)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
-    except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-
-    flashcard_set = FlashcardSet(note_id=note.id, json_data=result.model_dump())
-    db.add(flashcard_set)
-    db.commit()
-
-    return result
+    return study.generate(study.FLASHCARDS, db, note.content, note_id=note.id)
 
 
 @app.get("/api/notes/{note_id}/flashcards/latest", response_model=FlashcardsOut)
 def get_latest_flashcards(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-
-    latest = (
-        db.query(FlashcardSet)
-        .filter(FlashcardSet.note_id == note.id)
-        .order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc())
-        .first()
-    )
-    if not latest:
-        raise HTTPException(status_code=404, detail="No flashcards found for this note")
-
-    try:
-        return FlashcardsOut.model_validate(latest.json_data)
-    except ValueError:
-        raise HTTPException(status_code=500, detail="Stored flashcards are invalid") from None
+    return study.latest(study.FLASHCARDS, db, note_id=note.id)
 
 
 @app.get("/api/notes/{note_id}/flashcards/history", response_model=list[FlashcardSetOut])
-def list_flashcard_history(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-
-    history = (
-        db.query(FlashcardSet)
-        .filter(FlashcardSet.note_id == note.id)
-        .order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc())
-        .all()
-    )
-
-    items: list[FlashcardSetOut] = []
-    for row in history:
-        try:
-            validated = FlashcardsOut.model_validate(row.json_data)
-        except ValueError:
-            # Skip corrupted historical rows instead of failing the endpoint.
-            continue
-        items.append(
-            FlashcardSetOut(
-                id=row.id,
-                note_id=row.note_id,
-                created_at=row.created_at,
-                flashcards=validated.flashcards,
-            )
+def list_flashcard_history(
+    note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)
+):
+    return [
+        FlashcardSetOut(
+            id=row.id, note_id=row.note_id, created_at=row.created_at, flashcards=data.flashcards
         )
-    return items
-
-
-# ── Quiz endpoints ──────────────────────────────────────────────
+        for row, data in study.history(study.FLASHCARDS, db, note_id=note.id)
+    ]
 
 
 @app.post("/api/notes/{note_id}/quiz", response_model=QuizOut)
 def generate_quiz(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    try:
-        result = create_quiz(note.content)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
-    except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-
-    quiz_set = QuizSet(note_id=note.id, json_data=result.model_dump())
-    db.add(quiz_set)
-    db.commit()
-
-    return result
+    return study.generate(study.QUIZ, db, note.content, note_id=note.id)
 
 
 @app.get("/api/notes/{note_id}/quiz/latest", response_model=QuizOut)
 def get_latest_quiz(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-
-    latest = (
-        db.query(QuizSet)
-        .filter(QuizSet.note_id == note.id)
-        .order_by(QuizSet.created_at.desc(), QuizSet.id.desc())
-        .first()
-    )
-    if not latest:
-        raise HTTPException(status_code=404, detail="No quiz found for this note")
-
-    try:
-        return QuizOut.model_validate(latest.json_data)
-    except ValueError:
-        raise HTTPException(status_code=500, detail="Stored quiz is invalid") from None
-
-
-# ── Study Plan endpoints ────────────────────────────────────────
+    return study.latest(study.QUIZ, db, note_id=note.id)
 
 
 @app.post("/api/notes/{note_id}/study-plan", response_model=StudyPlanOut)
 def generate_study_plan(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    try:
-        result = create_study_plan(note.content)
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
-    except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-
-    plan = StudyPlan(note_id=note.id, json_data=result.model_dump())
-    db.add(plan)
-    db.commit()
-
-    return result
+    return study.generate(study.STUDY_PLAN, db, note.content, note_id=note.id)
 
 
 @app.get("/api/notes/{note_id}/study-plan/latest", response_model=StudyPlanOut)
 def get_latest_study_plan(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-
-    latest = (
-        db.query(StudyPlan)
-        .filter(StudyPlan.note_id == note.id)
-        .order_by(StudyPlan.created_at.desc(), StudyPlan.id.desc())
-        .first()
-    )
-    if not latest:
-        raise HTTPException(status_code=404, detail="No study plan found for this note")
-
-    try:
-        return StudyPlanOut.model_validate(latest.json_data)
-    except ValueError:
-        raise HTTPException(status_code=500, detail="Stored study plan is invalid") from None
+    return study.latest(study.STUDY_PLAN, db, note_id=note.id)
 
 
 # ── Group endpoints ─────────────────────────────────────────────
@@ -261,105 +166,39 @@ def delete_group(
 def generate_group_flashcards(
     group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
 ):
-    try:
-        result = create_flashcards(combined_content(group))
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
-    except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-
-    flashcard_set = FlashcardSet(group_id=group.id, json_data=result.model_dump())
-    db.add(flashcard_set)
-    db.commit()
-
-    return result
+    return study.generate(study.FLASHCARDS, db, combined_content(group), group_id=group.id)
 
 
 @app.get("/api/groups/{group_id}/flashcards/latest", response_model=FlashcardsOut)
 def get_latest_group_flashcards(
     group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
 ):
-    latest = (
-        db.query(FlashcardSet)
-        .filter(FlashcardSet.group_id == group.id)
-        .order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc())
-        .first()
-    )
-    if not latest:
-        raise HTTPException(status_code=404, detail="No flashcards found for this group")
-    try:
-        return FlashcardsOut.model_validate(latest.json_data)
-    except ValueError:
-        raise HTTPException(status_code=500, detail="Stored flashcards are invalid") from None
+    return study.latest(study.FLASHCARDS, db, group_id=group.id)
 
 
 @app.post("/api/groups/{group_id}/quiz", response_model=QuizOut)
 def generate_group_quiz(
     group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
 ):
-    try:
-        result = create_quiz(combined_content(group))
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
-    except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-
-    quiz_set = QuizSet(group_id=group.id, json_data=result.model_dump())
-    db.add(quiz_set)
-    db.commit()
-
-    return result
+    return study.generate(study.QUIZ, db, combined_content(group), group_id=group.id)
 
 
 @app.get("/api/groups/{group_id}/quiz/latest", response_model=QuizOut)
 def get_latest_group_quiz(
     group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
 ):
-    latest = (
-        db.query(QuizSet)
-        .filter(QuizSet.group_id == group.id)
-        .order_by(QuizSet.created_at.desc(), QuizSet.id.desc())
-        .first()
-    )
-    if not latest:
-        raise HTTPException(status_code=404, detail="No quiz found for this group")
-    try:
-        return QuizOut.model_validate(latest.json_data)
-    except ValueError:
-        raise HTTPException(status_code=500, detail="Stored quiz is invalid") from None
+    return study.latest(study.QUIZ, db, group_id=group.id)
 
 
 @app.post("/api/groups/{group_id}/study-plan", response_model=StudyPlanOut)
 def generate_group_study_plan(
     group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
 ):
-    try:
-        result = create_study_plan(combined_content(group))
-    except ValueError as e:
-        raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
-    except OpenAIError as e:
-        raise HTTPException(status_code=502, detail=str(e)) from e
-
-    plan_row = StudyPlan(group_id=group.id, json_data=result.model_dump())
-    db.add(plan_row)
-    db.commit()
-
-    return result
+    return study.generate(study.STUDY_PLAN, db, combined_content(group), group_id=group.id)
 
 
 @app.get("/api/groups/{group_id}/study-plan/latest", response_model=StudyPlanOut)
 def get_latest_group_study_plan(
     group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
 ):
-    latest = (
-        db.query(StudyPlan)
-        .filter(StudyPlan.group_id == group.id)
-        .order_by(StudyPlan.created_at.desc(), StudyPlan.id.desc())
-        .first()
-    )
-    if not latest:
-        raise HTTPException(status_code=404, detail="No study plan found for this group")
-    try:
-        return StudyPlanOut.model_validate(latest.json_data)
-    except ValueError:
-        raise HTTPException(status_code=500, detail="Stored study plan is invalid") from None
+    return study.latest(study.STUDY_PLAN, db, group_id=group.id)
