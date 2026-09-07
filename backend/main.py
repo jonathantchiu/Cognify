@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import migrations
 from config import get_settings
 from database import Base, engine, get_db
+from deps import combined_content, get_group_or_404, get_note_or_404
 from models import FlashcardSet, Note, NoteGroup, QuizSet, StudyPlan
 from openai_client import create_flashcards, create_quiz, create_study_plan
 from schemas import (
@@ -64,18 +65,14 @@ def list_notes(db: Session = Depends(get_db)):
 
 
 @app.get("/api/notes/{note_id}", response_model=NoteOut)
-def get_note(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def get_note(note: Note = Depends(get_note_or_404)):
     return note
 
 
 @app.put("/api/notes/{note_id}", response_model=NoteOut)
-def update_note(note_id: int, payload: NoteUpdate, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def update_note(
+    payload: NoteUpdate, note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)
+):
     note.title = payload.title
     note.content = payload.content
     db.commit()
@@ -84,19 +81,13 @@ def update_note(note_id: int, payload: NoteUpdate, db: Session = Depends(get_db)
 
 
 @app.delete("/api/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_note(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def delete_note(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
     db.delete(note)
     db.commit()
 
 
 @app.post("/api/notes/{note_id}/flashcards", response_model=FlashcardsOut)
-def generate_flashcards(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def generate_flashcards(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
     try:
         result = create_flashcards(note.content)
     except ValueError as e:
@@ -112,14 +103,11 @@ def generate_flashcards(note_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/notes/{note_id}/flashcards/latest", response_model=FlashcardsOut)
-def get_latest_flashcards(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def get_latest_flashcards(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
 
     latest = (
         db.query(FlashcardSet)
-        .filter(FlashcardSet.note_id == note_id)
+        .filter(FlashcardSet.note_id == note.id)
         .order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc())
         .first()
     )
@@ -133,14 +121,11 @@ def get_latest_flashcards(note_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/notes/{note_id}/flashcards/history", response_model=list[FlashcardSetOut])
-def list_flashcard_history(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def list_flashcard_history(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
 
     history = (
         db.query(FlashcardSet)
-        .filter(FlashcardSet.note_id == note_id)
+        .filter(FlashcardSet.note_id == note.id)
         .order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc())
         .all()
     )
@@ -167,10 +152,7 @@ def list_flashcard_history(note_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/notes/{note_id}/quiz", response_model=QuizOut)
-def generate_quiz(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def generate_quiz(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
     try:
         result = create_quiz(note.content)
     except ValueError as e:
@@ -186,14 +168,11 @@ def generate_quiz(note_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/notes/{note_id}/quiz/latest", response_model=QuizOut)
-def get_latest_quiz(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def get_latest_quiz(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
 
     latest = (
         db.query(QuizSet)
-        .filter(QuizSet.note_id == note_id)
+        .filter(QuizSet.note_id == note.id)
         .order_by(QuizSet.created_at.desc(), QuizSet.id.desc())
         .first()
     )
@@ -210,10 +189,7 @@ def get_latest_quiz(note_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/notes/{note_id}/study-plan", response_model=StudyPlanOut)
-def generate_study_plan(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def generate_study_plan(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
     try:
         result = create_study_plan(note.content)
     except ValueError as e:
@@ -229,14 +205,11 @@ def generate_study_plan(note_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/notes/{note_id}/study-plan/latest", response_model=StudyPlanOut)
-def get_latest_study_plan(note_id: int, db: Session = Depends(get_db)):
-    note = db.query(Note).filter(Note.id == note_id).first()
-    if not note:
-        raise HTTPException(status_code=404, detail="Note not found")
+def get_latest_study_plan(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
 
     latest = (
         db.query(StudyPlan)
-        .filter(StudyPlan.note_id == note_id)
+        .filter(StudyPlan.note_id == note.id)
         .order_by(StudyPlan.created_at.desc(), StudyPlan.id.desc())
         .first()
     )
@@ -250,19 +223,6 @@ def get_latest_study_plan(note_id: int, db: Session = Depends(get_db)):
 
 
 # ── Group endpoints ─────────────────────────────────────────────
-
-
-def _get_group_or_404(group_id: int, db: Session) -> NoteGroup:
-    group = db.query(NoteGroup).filter(NoteGroup.id == group_id).first()
-    if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
-    return group
-
-
-def _combined_content(group: NoteGroup) -> str:
-    if not group.notes:
-        raise HTTPException(status_code=400, detail="Group has no notes")
-    return "\n\n---\n\n".join(n.content for n in group.notes)
 
 
 @app.post("/api/groups", response_model=GroupOut, status_code=status.HTTP_201_CREATED)
@@ -285,22 +245,24 @@ def list_groups(db: Session = Depends(get_db)):
 
 
 @app.get("/api/groups/{group_id}", response_model=GroupOut)
-def get_group(group_id: int, db: Session = Depends(get_db)):
-    return _get_group_or_404(group_id, db)
+def get_group(group: NoteGroup = Depends(get_group_or_404)):
+    return group
 
 
 @app.delete("/api/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_group(group_id: int, db: Session = Depends(get_db)):
-    group = _get_group_or_404(group_id, db)
+def delete_group(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     db.delete(group)
     db.commit()
 
 
 @app.post("/api/groups/{group_id}/flashcards", response_model=FlashcardsOut)
-def generate_group_flashcards(group_id: int, db: Session = Depends(get_db)):
-    group = _get_group_or_404(group_id, db)
+def generate_group_flashcards(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     try:
-        result = create_flashcards(_combined_content(group))
+        result = create_flashcards(combined_content(group))
     except ValueError as e:
         raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
@@ -314,11 +276,12 @@ def generate_group_flashcards(group_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/groups/{group_id}/flashcards/latest", response_model=FlashcardsOut)
-def get_latest_group_flashcards(group_id: int, db: Session = Depends(get_db)):
-    _get_group_or_404(group_id, db)
+def get_latest_group_flashcards(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     latest = (
         db.query(FlashcardSet)
-        .filter(FlashcardSet.group_id == group_id)
+        .filter(FlashcardSet.group_id == group.id)
         .order_by(FlashcardSet.created_at.desc(), FlashcardSet.id.desc())
         .first()
     )
@@ -331,10 +294,11 @@ def get_latest_group_flashcards(group_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/groups/{group_id}/quiz", response_model=QuizOut)
-def generate_group_quiz(group_id: int, db: Session = Depends(get_db)):
-    group = _get_group_or_404(group_id, db)
+def generate_group_quiz(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     try:
-        result = create_quiz(_combined_content(group))
+        result = create_quiz(combined_content(group))
     except ValueError as e:
         raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
@@ -348,11 +312,12 @@ def generate_group_quiz(group_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/groups/{group_id}/quiz/latest", response_model=QuizOut)
-def get_latest_group_quiz(group_id: int, db: Session = Depends(get_db)):
-    _get_group_or_404(group_id, db)
+def get_latest_group_quiz(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     latest = (
         db.query(QuizSet)
-        .filter(QuizSet.group_id == group_id)
+        .filter(QuizSet.group_id == group.id)
         .order_by(QuizSet.created_at.desc(), QuizSet.id.desc())
         .first()
     )
@@ -365,10 +330,11 @@ def get_latest_group_quiz(group_id: int, db: Session = Depends(get_db)):
 
 
 @app.post("/api/groups/{group_id}/study-plan", response_model=StudyPlanOut)
-def generate_group_study_plan(group_id: int, db: Session = Depends(get_db)):
-    group = _get_group_or_404(group_id, db)
+def generate_group_study_plan(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     try:
-        result = create_study_plan(_combined_content(group))
+        result = create_study_plan(combined_content(group))
     except ValueError as e:
         raise HTTPException(status_code=502, detail=f"AI output invalid: {e}") from e
     except OpenAIError as e:
@@ -382,11 +348,12 @@ def generate_group_study_plan(group_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/api/groups/{group_id}/study-plan/latest", response_model=StudyPlanOut)
-def get_latest_group_study_plan(group_id: int, db: Session = Depends(get_db)):
-    _get_group_or_404(group_id, db)
+def get_latest_group_study_plan(
+    group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)
+):
     latest = (
         db.query(StudyPlan)
-        .filter(StudyPlan.group_id == group_id)
+        .filter(StudyPlan.group_id == group.id)
         .order_by(StudyPlan.created_at.desc(), StudyPlan.id.desc())
         .first()
     )
