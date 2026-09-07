@@ -10,14 +10,12 @@ from config import get_settings
 from database import Base, engine, get_db
 from deps import combined_content, get_group_or_404, get_note_or_404
 from models import Note, NoteGroup
+from routers import notes
 from schemas import (
     FlashcardSetOut,
     FlashcardsOut,
     GroupCreate,
     GroupOut,
-    NoteCreate,
-    NoteOut,
-    NoteUpdate,
     QuizOut,
     StudyPlanOut,
 )
@@ -38,6 +36,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(notes.router)
 
 
 @app.get("/api/health")
@@ -47,42 +46,6 @@ def health(db: Session = Depends(get_db)):
     except Exception:
         raise HTTPException(status_code=503, detail="Database unavailable") from None
     return {"ok": True}
-
-
-@app.post("/api/notes", response_model=NoteOut, status_code=status.HTTP_201_CREATED)
-def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
-    note = Note(title=payload.title, content=payload.content)
-    db.add(note)
-    db.commit()
-    db.refresh(note)
-    return note
-
-
-@app.get("/api/notes", response_model=list[NoteOut])
-def list_notes(db: Session = Depends(get_db)):
-    return db.query(Note).order_by(Note.created_at.desc()).all()
-
-
-@app.get("/api/notes/{note_id}", response_model=NoteOut)
-def get_note(note: Note = Depends(get_note_or_404)):
-    return note
-
-
-@app.put("/api/notes/{note_id}", response_model=NoteOut)
-def update_note(
-    payload: NoteUpdate, note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)
-):
-    note.title = payload.title
-    note.content = payload.content
-    db.commit()
-    db.refresh(note)
-    return note
-
-
-@app.delete("/api/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_note(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    db.delete(note)
-    db.commit()
 
 
 @app.post("/api/notes/{note_id}/flashcards", response_model=FlashcardsOut)
