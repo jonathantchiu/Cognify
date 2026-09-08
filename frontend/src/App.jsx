@@ -3,14 +3,15 @@ import * as api from './api'
 import { useTheme } from './hooks/useTheme'
 import { useKeydown, isTypingTarget } from './hooks/useKeydown'
 import StudyTabs from './components/study/StudyTabs'
+import TopBar from './components/TopBar'
+import ErrorBanner from './components/ErrorBanner'
+import NoteForm from './components/NoteForm'
 import './App.css'
 
 function App() {
   const [view, setView] = useState('list')
   const [notes, setNotes] = useState([])
   const [selectedNote, setSelectedNote] = useState(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
   const [error, setError] = useState('')
 
   const [groups, setGroups] = useState([])
@@ -25,8 +26,6 @@ function App() {
 
   const { theme, toggleTheme } = useTheme()
   const [editingNote, setEditingNote] = useState(false)
-  const [editTitle, setEditTitle] = useState('')
-  const [editContent, setEditContent] = useState('')
 
   useKeydown((e) => {
     const inInput = isTypingTarget()
@@ -44,8 +43,7 @@ function App() {
     }
 
     if (view === 'detail' && selectedNote && e.key.toLowerCase() === 'e' && !inInput) {
-      if (editingNote) setEditingNote(false)
-      else { setEditTitle(selectedNote.title); setEditContent(selectedNote.content); setEditingNote(true) }
+      setEditingNote((v) => !v)
       e.preventDefault()
     }
   })
@@ -67,13 +65,10 @@ function App() {
     }
   }
 
-  const createNote = async (e) => {
-    e.preventDefault()
+  const createNote = async (data) => {
     setError('')
     try {
-      await api.notes.create({ title, content })
-      setTitle('')
-      setContent('')
+      await api.notes.create(data)
       await fetchNotes()
       setView('list')
     } catch (e) {
@@ -102,22 +97,18 @@ function App() {
     setError('')
     setEditingNote(false)
     try {
-      const note = await api.notes.get(noteId)
-      setSelectedNote(note)
-      setEditTitle(note.title)
-      setEditContent(note.content)
+      setSelectedNote(await api.notes.get(noteId))
       setView('detail')
     } catch (e) {
       setError(e.message)
     }
   }
 
-  const updateNote = async (e) => {
-    e.preventDefault()
+  const updateNote = async (data) => {
     if (!selectedNote) return
     setError('')
     try {
-      const updated = await api.notes.update(selectedNote.id, { title: editTitle, content: editContent })
+      const updated = await api.notes.update(selectedNote.id, data)
       setSelectedNote(updated)
       setEditingNote(false)
       await fetchNotes()
@@ -186,79 +177,21 @@ function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="topbar-inner">
-          <div className="topbar-brand" onClick={() => setView('list')} role="button" tabIndex={0}>
-            <span className="topbar-logo">C</span>
-            <div className="topbar-title">
-              <span className="topbar-name">Cognify Notes</span>
-              <span className="topbar-tagline">AI-powered study tools</span>
-            </div>
-          </div>
-          <nav className="topbar-nav">
-            <button
-              className={`topbar-link${view === 'list' && listTab === 'notes' ? ' active' : ''}`}
-              onClick={() => { setView('list'); setListTab('notes') }}
-            >
-              Notes
-            </button>
-            <button
-              className={`topbar-link${view === 'list' && listTab === 'groups' ? ' active' : ''}`}
-              onClick={() => { setView('list'); setListTab('groups') }}
-            >
-              Groups
-            </button>
-            <button
-              className={`topbar-link${view === 'create' ? ' active' : ''}`}
-              onClick={() => setView('create')}
-            >
-              + Create
-            </button>
-            <button
-              className="theme-toggle"
-              onClick={toggleTheme}
-              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            >
-              {theme === 'dark' ? '\u2600' : '\u{1F319}'}
-            </button>
-          </nav>
-        </div>
-      </header>
-      <div className="topbar-spacer" />
+      <TopBar
+        view={view}
+        listTab={listTab}
+        theme={theme}
+        onNavigate={(v, tab) => { setView(v); if (tab) setListTab(tab) }}
+        onToggleTheme={toggleTheme}
+      />
 
-      {error && (
-        <div className="error-banner">
-          <span>{error}</span>
-          <button className="error-dismiss" onClick={() => setError('')}>&times;</button>
-        </div>
-      )}
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       {/* ── Create view ── */}
       {view === 'create' && (
         <section className="section">
           <h2>Create Note</h2>
-          <form onSubmit={createNote} className="form">
-            <label className="form-label">
-              Title
-              <input
-                className="form-input"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-            </label>
-            <label className="form-label">
-              Content
-              <textarea
-                className="form-textarea"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                rows={6}
-                required
-              />
-            </label>
-            <button type="submit" className="btn btn-primary">Save Note</button>
-          </form>
+          <NoteForm submitLabel="Save Note" onSubmit={createNote} />
         </section>
       )}
 
@@ -440,10 +373,7 @@ function App() {
             </button>
             <div className="detail-header-actions">
               {!editingNote ? (
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => { setEditTitle(selectedNote.title); setEditContent(selectedNote.content); setEditingNote(true) }}
-                >
+                <button className="btn btn-secondary" onClick={() => setEditingNote(true)}>
                   Edit
                 </button>
               ) : (
@@ -457,28 +387,13 @@ function App() {
             </div>
           </div>
           {editingNote ? (
-            <form onSubmit={updateNote} className="form">
-              <label className="form-label">
-                Title
-                <input
-                  className="form-input"
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  required
-                />
-              </label>
-              <label className="form-label">
-                Content
-                <textarea
-                  className="form-textarea"
-                  value={editContent}
-                  onChange={(e) => setEditContent(e.target.value)}
-                  rows={8}
-                  required
-                />
-              </label>
-              <button type="submit" className="btn btn-primary">Save</button>
-            </form>
+            <NoteForm
+              key={selectedNote.id}
+              initial={selectedNote}
+              submitLabel="Save"
+              rows={8}
+              onSubmit={updateNote}
+            />
           ) : (
             <>
               <h2>{selectedNote.title}</h2>
