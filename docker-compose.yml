@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     container_name: cognify-db
     environment:
-      POSTGRES_USER: cognify
-      POSTGRES_PASSWORD: changeme
-      POSTGRES_DB: cognify
+      POSTGRES_USER: ${POSTGRES_USER:-cognify}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      POSTGRES_DB: ${POSTGRES_DB:-cognify}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cognify -d cognify"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cognify} -d ${POSTGRES_DB:-cognify}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,7 +23,7 @@ services:
     container_name: cognify-backend
     env_file: .env
     environment:
-      DATABASE_URL: postgresql://cognify:changeme@db:5432/cognify
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cognify}:${POSTGRES_PASSWORD:-changeme}@db:5432/${POSTGRES_DB:-cognify}
     ports:
       - "8001:8000"
     depends_on:
@@ -38,7 +38,8 @@ services:
     ports:
       - "3001:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:
