@@ -52,11 +52,35 @@ def test_ai_failure_is_502(client, note, monkeypatch):
     assert "AI output invalid" in res.json()["detail"]
 
 
-def test_flashcard_history_newest_first(client, note, ai):
+@pytest.mark.parametrize(
+    "path,key", [("flashcards", "flashcards"), ("quiz", "quiz"), ("study-plan", "plan")]
+)
+def test_history_newest_first(client, note, ai, path, key):
     nid = note["id"]
-    client.post(f"/api/notes/{nid}/flashcards")
-    client.post(f"/api/notes/{nid}/flashcards")
-    history = client.get(f"/api/notes/{nid}/flashcards/history").json()
+    client.post(f"/api/notes/{nid}/{path}")
+    client.post(f"/api/notes/{nid}/{path}")
+    history = client.get(f"/api/notes/{nid}/{path}/history").json()
     assert len(history) == 2
     assert history[0]["id"] > history[1]["id"]
     assert history[0]["note_id"] == nid
+    assert history[0]["group_id"] is None
+    assert key in history[0]
+
+
+def test_group_study_generation_and_history(client, ai):
+    ids = [
+        client.post("/api/notes", json={"title": f"N{i}", "content": f"body {i}"}).json()["id"]
+        for i in range(2)
+    ]
+    gid = client.post("/api/groups", json={"name": "G", "note_ids": ids}).json()["id"]
+
+    assert client.get(f"/api/groups/{gid}/quiz/latest").status_code == 404
+    assert client.post(f"/api/groups/{gid}/quiz").json() == QUIZ
+    assert client.get(f"/api/groups/{gid}/quiz/latest").json() == QUIZ
+
+    history = client.get(f"/api/groups/{gid}/quiz/history").json()
+    assert len(history) == 1
+    assert history[0]["group_id"] == gid
+    assert history[0]["note_id"] is None
+    # Group material is not visible from the member notes.
+    assert client.get(f"/api/notes/{ids[0]}/quiz/history").json() == []

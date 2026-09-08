@@ -1,8 +1,8 @@
 """Study material endpoints for notes and groups.
 
-Every StudyKind gets the same three routes under both ``/api/notes/{id}`` and
-``/api/groups/{id}``; they are registered in a loop rather than written out
-eighteen times.
+Every StudyKind gets the same three routes (generate, latest, history) under
+both ``/api/notes/{id}`` and ``/api/groups/{id}``; they are registered in a
+loop rather than written out eighteen times.
 """
 
 from fastapi import APIRouter, Depends
@@ -11,7 +11,6 @@ from sqlalchemy.orm import Session
 from database import get_db
 from deps import combined_content, get_group_or_404, get_note_or_404
 from models import Note, NoteGroup
-from schemas import FlashcardSetOut
 from services import study
 from services.study import StudyKind
 
@@ -29,6 +28,14 @@ def _register_note_routes(kind: StudyKind) -> None:
     def latest(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
         return study.latest(kind, db, note_id=note.id)
 
+    @router.get(
+        f"{base}/history",
+        response_model=list[kind.set_schema],
+        name=f"history_note_{kind.slug}",
+    )
+    def history(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
+        return study.history(kind, db, note_id=note.id)
+
 
 def _register_group_routes(kind: StudyKind) -> None:
     base = f"/api/groups/{{group_id}}/{kind.slug}"
@@ -41,17 +48,15 @@ def _register_group_routes(kind: StudyKind) -> None:
     def latest(group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)):
         return study.latest(kind, db, group_id=group.id)
 
+    @router.get(
+        f"{base}/history",
+        response_model=list[kind.set_schema],
+        name=f"history_group_{kind.slug}",
+    )
+    def history(group: NoteGroup = Depends(get_group_or_404), db: Session = Depends(get_db)):
+        return study.history(kind, db, group_id=group.id)
+
 
 for _kind in study.ALL_KINDS:
     _register_note_routes(_kind)
     _register_group_routes(_kind)
-
-
-@router.get("/api/notes/{note_id}/flashcards/history", response_model=list[FlashcardSetOut])
-def list_flashcard_history(note: Note = Depends(get_note_or_404), db: Session = Depends(get_db)):
-    return [
-        FlashcardSetOut(
-            id=row.id, note_id=row.note_id, created_at=row.created_at, flashcards=data.flashcards
-        )
-        for row, data in study.history(study.FLASHCARDS, db, note_id=note.id)
-    ]

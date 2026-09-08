@@ -32,10 +32,16 @@ class FlashcardsOut(BaseModel):
     flashcards: list[Flashcard]
 
 
-class FlashcardSetOut(BaseModel):
+class StudySetMeta(BaseModel):
+    """Identity of one stored generation. Exactly one of note_id/group_id is set."""
+
     id: int
-    note_id: int
+    note_id: int | None = None
+    group_id: int | None = None
     created_at: datetime
+
+
+class FlashcardSetOut(StudySetMeta):
     flashcards: list[Flashcard]
 
 
@@ -56,6 +62,14 @@ class StudyDay(BaseModel):
 
 
 class StudyPlanOut(BaseModel):
+    plan: list[StudyDay]
+
+
+class QuizSetOut(StudySetMeta):
+    quiz: list[QuizQuestion]
+
+
+class StudyPlanSetOut(StudySetMeta):
     plan: list[StudyDay]
 
 

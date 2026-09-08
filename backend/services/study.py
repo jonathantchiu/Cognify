@@ -16,7 +16,15 @@ from sqlalchemy.orm import Session
 from database import Base
 from models import FlashcardSet, QuizSet, StudyPlan
 from openai_client import create_flashcards, create_quiz, create_study_plan
-from schemas import FlashcardsOut, QuizOut, StudyPlanOut
+from schemas import (
+    FlashcardSetOut,
+    FlashcardsOut,
+    QuizOut,
+    QuizSetOut,
+    StudyPlanOut,
+    StudyPlanSetOut,
+    StudySetMeta,
+)
 
 
 @dataclass(frozen=True)
@@ -25,12 +33,17 @@ class StudyKind:
     label: str
     model: type[Base]
     schema: type[BaseModel]
+    set_schema: type[StudySetMeta]
     generate: Callable[[str], BaseModel]
 
 
-FLASHCARDS = StudyKind("flashcards", "flashcards", FlashcardSet, FlashcardsOut, create_flashcards)
-QUIZ = StudyKind("quiz", "quiz", QuizSet, QuizOut, create_quiz)
-STUDY_PLAN = StudyKind("study-plan", "study plan", StudyPlan, StudyPlanOut, create_study_plan)
+FLASHCARDS = StudyKind(
+    "flashcards", "flashcards", FlashcardSet, FlashcardsOut, FlashcardSetOut, create_flashcards
+)
+QUIZ = StudyKind("quiz", "quiz", QuizSet, QuizOut, QuizSetOut, create_quiz)
+STUDY_PLAN = StudyKind(
+    "study-plan", "study plan", StudyPlan, StudyPlanOut, StudyPlanSetOut, create_study_plan
+)
 
 ALL_KINDS = (FLASHCARDS, QUIZ, STUDY_PLAN)
 
@@ -96,12 +109,21 @@ def history(
     *,
     note_id: int | None = None,
     group_id: int | None = None,
-) -> list[tuple[Base, BaseModel]]:
-    """Return (row, validated payload) pairs, newest first, skipping corrupt rows."""
-    items = []
+) -> list[StudySetMeta]:
+    """Return every stored generation, newest first, skipping corrupt rows."""
+    items: list[StudySetMeta] = []
     for row in _ordered_query(kind, db, note_id, group_id).all():
         try:
-            items.append((row, kind.schema.model_validate(row.json_data)))
+            payload = kind.schema.model_validate(row.json_data)
         except ValueError:
             continue
+        items.append(
+            kind.set_schema(
+                id=row.id,
+                note_id=row.note_id,
+                group_id=row.group_id,
+                created_at=row.created_at,
+                **payload.model_dump(),
+            )
+        )
     return items
