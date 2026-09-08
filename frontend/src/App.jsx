@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import * as api from './api'
+import { useTheme } from './hooks/useTheme'
+import { useKeydown, isTypingTarget } from './hooks/useKeydown'
 import './App.css'
 
 function App() {
@@ -34,57 +36,48 @@ function App() {
   const [isFlipped, setIsFlipped] = useState(false)
   const [flashcardStudyMode, setFlashcardStudyMode] = useState(false)
 
-  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
+  const { theme, toggleTheme } = useTheme()
   const [editingNote, setEditingNote] = useState(false)
   const [editTitle, setEditTitle] = useState('')
   const [editContent, setEditContent] = useState('')
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem('theme', theme)
-  }, [theme])
+  useKeydown((e) => {
+    const inInput = isTypingTarget()
+    if (inInput && !['Escape'].includes(e.key)) return
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      const inInput = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)
-      if (inInput && !['Escape'].includes(e.key)) return
-
-      if (e.key === 'Escape') {
-        if (editingNote) {
-          setEditingNote(false)
-          e.preventDefault()
-        } else if (view === 'detail' || view === 'group-detail') {
-          setView('list')
-          e.preventDefault()
-        }
-        return
-      }
-
-      if (view === 'detail' && selectedNote && e.key.toLowerCase() === 'e' && !inInput) {
-        if (editingNote) setEditingNote(false)
-        else { setEditTitle(selectedNote.title); setEditContent(selectedNote.content); setEditingNote(true) }
+    if (e.key === 'Escape') {
+      if (editingNote) {
+        setEditingNote(false)
         e.preventDefault()
-        return
+      } else if (view === 'detail' || view === 'group-detail') {
+        setView('list')
+        e.preventDefault()
       }
+      return
+    }
 
-      if (flashcardStudyMode && flashcards?.length > 0) {
-        if (e.key === 'ArrowLeft') {
-          setCurrentCardIndex((i) => Math.max(0, i - 1))
-          setIsFlipped(false)
-          e.preventDefault()
-        } else if (e.key === 'ArrowRight') {
-          setCurrentCardIndex((i) => Math.min(flashcards.length - 1, i + 1))
-          setIsFlipped(false)
-          e.preventDefault()
-        } else if ((e.key === ' ' || e.key === 'Enter') && !inInput) {
-          setIsFlipped((f) => !f)
-          e.preventDefault()
-        }
+    if (view === 'detail' && selectedNote && e.key.toLowerCase() === 'e' && !inInput) {
+      if (editingNote) setEditingNote(false)
+      else { setEditTitle(selectedNote.title); setEditContent(selectedNote.content); setEditingNote(true) }
+      e.preventDefault()
+      return
+    }
+
+    if (flashcardStudyMode && flashcards?.length > 0) {
+      if (e.key === 'ArrowLeft') {
+        setCurrentCardIndex((i) => Math.max(0, i - 1))
+        setIsFlipped(false)
+        e.preventDefault()
+      } else if (e.key === 'ArrowRight') {
+        setCurrentCardIndex((i) => Math.min(flashcards.length - 1, i + 1))
+        setIsFlipped(false)
+        e.preventDefault()
+      } else if ((e.key === ' ' || e.key === 'Enter') && !inInput) {
+        setIsFlipped((f) => !f)
+        e.preventDefault()
       }
     }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [view, selectedNote, editingNote, flashcardStudyMode, flashcards?.length])
+  })
 
   const isGroupDetail = view === 'group-detail'
   const study = isGroupDetail
@@ -561,7 +554,7 @@ function App() {
             </button>
             <button
               className="theme-toggle"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              onClick={toggleTheme}
               title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {theme === 'dark' ? '\u2600' : '\u{1F319}'}
