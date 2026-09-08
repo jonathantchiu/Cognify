@@ -78,6 +78,13 @@ class GroupCreate(BaseModel):
     note_ids: list[int] = Field(..., min_length=2)
 
 
+class GroupUpdate(BaseModel):
+    """Partial update; omitted fields are left unchanged."""
+
+    name: str | None = Field(None, min_length=1, max_length=255)
+    note_ids: list[int] | None = Field(None, min_length=2)
+
+
 class GroupOut(BaseModel):
     id: int
     name: str
