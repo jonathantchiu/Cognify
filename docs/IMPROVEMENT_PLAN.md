@@ -5,24 +5,24 @@ area and roughly ordered by priority. Check items off as they land.
 
 ## Backend
 
-- [ ] Split `main.py` into routers (`notes`, `groups`, `study`) so each file has one job
-- [ ] Replace deprecated `@app.on_event("startup")` with a `lifespan` handler
-- [ ] Centralize configuration with `pydantic-settings` (already in requirements, unused)
-- [ ] Add CORS middleware so the Vite dev server can talk to the API without the proxy
-- [ ] Deduplicate the six near-identical `generate_*` endpoints behind one helper
-- [ ] Use OpenAI JSON mode (`response_format`) instead of prompt-only JSON coercion
-- [ ] Make the OpenAI model name configurable via env
-- [ ] Retry once when the model returns malformed JSON
-- [ ] Add `updated_at` to notes and bump it on edit
-- [ ] Fix `FlashcardSetOut.note_id` being required (group sets have no note)
-- [ ] Add history endpoints for quizzes and study plans (parity with flashcards)
-- [ ] Add history endpoints for group study materials
-- [ ] Add `?q=` search and `limit`/`offset` to `GET /api/notes`
-- [ ] Add `PATCH /api/groups/{id}` for rename and membership changes
-- [ ] Make `/api/health` actually check the database connection
-- [ ] Add structured logging around AI calls
-- [ ] Add a pytest suite (SQLite in-memory, mocked OpenAI)
-- [ ] Add `ruff` config and clean up lint
+- [x] Split `main.py` into routers (`notes`, `groups`, `study`) so each file has one job
+- [x] Replace deprecated `@app.on_event("startup")` with a `lifespan` handler
+- [x] Centralize configuration with `pydantic-settings` (already in requirements, unused)
+- [x] Add CORS middleware so the Vite dev server can talk to the API without the proxy
+- [x] Deduplicate the six near-identical `generate_*` endpoints behind one helper
+- [x] Use OpenAI JSON mode (`response_format`) instead of prompt-only JSON coercion
+- [x] Make the OpenAI model name configurable via env
+- [x] Retry once when the model returns malformed JSON
+- [x] Add `updated_at` to notes and bump it on edit
+- [x] Fix `FlashcardSetOut.note_id` being required (group sets have no note)
+- [x] Add history endpoints for quizzes and study plans (parity with flashcards)
+- [x] Add history endpoints for group study materials
+- [x] Add `?q=` search and `limit`/`offset` to `GET /api/notes`
+- [x] Add `PATCH /api/groups/{id}` for rename and membership changes
+- [x] Make `/api/health` actually check the database connection
+- [x] Add structured logging around AI calls
+- [x] Add a pytest suite (SQLite in-memory, mocked OpenAI)
+- [x] Add `ruff` config and clean up lint
 
 ## Frontend
 
@@ -36,12 +36,12 @@ area and roughly ordered by priority. Check items off as they land.
 - [ ] Debounce the search input
 - [ ] Add an error boundary so a render crash doesn't blank the page
 - [ ] Accessibility pass: aria labels, focus styles, keyboard access on cards
-- [ ] Fix `<title>` (currently "frontend") and add a real favicon
+- [x] Fix `<title>` (currently "frontend") and add a real favicon
 
 ## Tooling / Docs
 
 - [ ] GitHub Actions CI: backend tests + frontend lint/build
-- [ ] `.editorconfig`
+- [x] `.editorconfig`
 - [ ] `Makefile` with common dev commands
 - [ ] README: API reference, testing section, updated project structure
 - [ ] `CONTRIBUTING.md`

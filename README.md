@@ -103,6 +103,15 @@ uvicorn main:app --port 8001 --reload
 ```
 
 Requires a running PostgreSQL instance and a `backend/.env` file with `DATABASE_URL` and `OPENAI_API_KEY`.
+Optional settings: `OPENAI_MODEL` (default `gpt-4o-mini`), `OPENAI_TEMPERATURE`, `CORS_ORIGINS`, `LOG_LEVEL`.
+
+#### Tests and lint
+
+```bash
+pip install -r requirements-dev.txt
+pytest          # runs against in-memory SQLite, OpenAI is mocked
+ruff check .
+```
 
 ### Frontend
 
@@ -128,11 +137,16 @@ The Vite dev server runs on `http://localhost:5173` and proxies `/api` requests 
 ```
 Cognify/
 ├── backend/
-│   ├── main.py            # FastAPI routes and startup
+│   ├── main.py            # App factory, middleware, health check
+│   ├── config.py          # Settings (env / .env)
+│   ├── routers/           # notes, groups, study endpoints
+│   ├── services/study.py  # Generate / persist / fetch study material
+│   ├── openai_client.py   # OpenAI API integration
 │   ├── models.py          # SQLAlchemy models
 │   ├── schemas.py         # Pydantic schemas
 │   ├── database.py        # DB engine and session
-│   ├── openai_client.py   # OpenAI API integration
+│   ├── migrations.py      # Idempotent startup schema patches
+│   ├── tests/
 │   ├── Dockerfile
 │   └── requirements.txt
 ├── frontend/
