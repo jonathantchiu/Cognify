@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import * as api from './api'
 import './App.css'
 
 function App() {
@@ -86,16 +87,14 @@ function App() {
   }, [view, selectedNote, editingNote, flashcardStudyMode, flashcards?.length])
 
   const isGroupDetail = view === 'group-detail'
-  const apiBase = isGroupDetail
-    ? `/api/groups/${selectedGroup?.id}`
-    : `/api/notes/${selectedNote?.id}`
+  const study = isGroupDetail
+    ? api.studyFor('group', selectedGroup?.id)
+    : api.studyFor('note', selectedNote?.id)
 
   const fetchNotes = async () => {
     setError('')
     try {
-      const res = await fetch('/api/notes')
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
-      setNotes(await res.json())
+      setNotes(await api.notes.list())
     } catch (e) {
       setError(e.message)
     }
@@ -103,9 +102,7 @@ function App() {
 
   const fetchGroups = async () => {
     try {
-      const res = await fetch('/api/groups')
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
-      setGroups(await res.json())
+      setGroups(await api.groups.list())
     } catch (e) {
       setError(e.message)
     }
@@ -115,12 +112,7 @@ function App() {
     e.preventDefault()
     setError('')
     try {
-      const res = await fetch('/api/notes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, content }),
-      })
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
+      await api.notes.create({ title, content })
       setTitle('')
       setContent('')
       await fetchNotes()
@@ -135,8 +127,7 @@ function App() {
     if (!window.confirm('Delete this note? This will also remove its flashcards, quizzes, and study plans.')) return
     setError('')
     try {
-      const res = await fetch(`/api/notes/${noteId}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
+      await api.notes.remove(noteId)
       if (view === 'detail' && selectedNote?.id === noteId) {
         setSelectedNote(null)
         setView('list')
@@ -153,14 +144,12 @@ function App() {
     resetStudyTools()
     setEditingNote(false)
     try {
-      const res = await fetch(`/api/notes/${noteId}`)
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
-      const note = await res.json()
+      const note = await api.notes.get(noteId)
       setSelectedNote(note)
       setEditTitle(note.title)
       setEditContent(note.content)
       setView('detail')
-      await loadSavedStudyTools(`/api/notes/${noteId}`)
+      await loadSavedStudyTools(api.studyFor('note', noteId))
     } catch (e) {
       setError(e.message)
     }
@@ -171,13 +160,7 @@ function App() {
     if (!selectedNote) return
     setError('')
     try {
-      const res = await fetch(`/api/notes/${selectedNote.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: editTitle, content: editContent }),
-      })
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
-      const updated = await res.json()
+      const updated = await api.notes.update(selectedNote.id, { title: editTitle, content: editContent })
       setSelectedNote(updated)
       setEditingNote(false)
       await fetchNotes()
@@ -201,15 +184,7 @@ function App() {
     if (!groupName.trim()) return
     setError('')
     try {
-      const res = await fetch('/api/groups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: groupName.trim(), note_ids: [...checkedNotes] }),
-      })
-      if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.detail || `Request failed (${res.status})`)
-      }
+      await api.groups.create({ name: groupName.trim(), note_ids: [...checkedNotes] })
       setCheckedNotes(new Set())
       setGroupName('')
       setShowGroupForm(false)
@@ -223,11 +198,9 @@ function App() {
     setError('')
     resetStudyTools()
     try {
-      const res = await fetch(`/api/groups/${groupId}`)
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
-      setSelectedGroup(await res.json())
+      setSelectedGroup(await api.groups.get(groupId))
       setView('group-detail')
-      await loadSavedStudyTools(`/api/groups/${groupId}`)
+      await loadSavedStudyTools(api.studyFor('group', groupId))
     } catch (e) {
       setError(e.message)
     }
@@ -238,8 +211,7 @@ function App() {
     if (!window.confirm('Ungroup these notes? The notes themselves will not be deleted.')) return
     setError('')
     try {
-      const res = await fetch(`/api/groups/${groupId}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error(`Request failed (${res.status})`)
+      await api.groups.remove(groupId)
       if (view === 'group-detail' && selectedGroup?.id === groupId) {
         setSelectedGroup(null)
         setView('list')
@@ -262,45 +234,25 @@ function App() {
     setFlashcardStudyMode(false)
   }
 
-  const loadSavedStudyTools = async (base) => {
-    const tryFetch = async (url, setter) => {
+  const loadSavedStudyTools = async (study) => {
+    const tryLoad = async (kind, setter) => {
       try {
-        const res = await fetch(url)
-        if (!res.ok) return
-        const data = await res.json()
-        setter(data)
+        setter(await study.latest(kind))
       } catch { /* no saved data */ }
     }
 
     await Promise.all([
-      tryFetch(`${base}/flashcards/latest`, (data) => setFlashcards(data.flashcards)),
-      tryFetch(`${base}/quiz/latest`, (data) => setQuiz(data.quiz)),
-      tryFetch(`${base}/study-plan/latest`, (data) => setPlan(data.plan)),
+      tryLoad('flashcards', (data) => setFlashcards(data.flashcards)),
+      tryLoad('quiz', (data) => setQuiz(data.quiz)),
+      tryLoad('study-plan', (data) => setPlan(data.plan)),
     ])
-  }
-
-  const parseErrorResponse = async (res) => {
-    const text = await res.text()
-    try {
-      const err = JSON.parse(text)
-      const d = err.detail
-      if (typeof d === 'string') return d
-      if (Array.isArray(d) && d[0]?.msg) return d.map((e) => e.msg).join('; ')
-      return text || `Request failed (${res.status})`
-    } catch {
-      return text || `Request failed (${res.status})`
-    }
   }
 
   const generateFlashcards = async () => {
     setFlashcardsLoading(true)
     setError('')
     try {
-      const res = await fetch(`${apiBase}/flashcards`, { method: 'POST' })
-      if (!res.ok) {
-        throw new Error(await parseErrorResponse(res))
-      }
-      const data = await res.json()
+      const data = await study.generate('flashcards')
       setFlashcards(data.flashcards)
       setCurrentCardIndex(0)
       setIsFlipped(false)
@@ -317,11 +269,7 @@ function App() {
     setSelectedAnswers({})
     setRevealedAnswers({})
     try {
-      const res = await fetch(`${apiBase}/quiz`, { method: 'POST' })
-      if (!res.ok) {
-        throw new Error(await parseErrorResponse(res))
-      }
-      const data = await res.json()
+      const data = await study.generate('quiz')
       setQuiz(data.quiz)
     } catch (e) {
       setError(e.message)
@@ -334,11 +282,7 @@ function App() {
     setPlanLoading(true)
     setError('')
     try {
-      const res = await fetch(`${apiBase}/study-plan`, { method: 'POST' })
-      if (!res.ok) {
-        throw new Error(await parseErrorResponse(res))
-      }
-      const data = await res.json()
+      const data = await study.generate('study-plan')
       setPlan(data.plan)
     } catch (e) {
       setError(e.message)
