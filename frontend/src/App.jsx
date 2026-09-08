@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import * as api from './api'
 import { useTheme } from './hooks/useTheme'
 import { useKeydown, isTypingTarget } from './hooks/useKeydown'
+import StudyTabs from './components/study/StudyTabs'
 import './App.css'
 
 function App() {
@@ -21,20 +22,6 @@ function App() {
   const [selectMode, setSelectMode] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [sortOrder, setSortOrder] = useState('newest')
-
-  const [activeTab, setActiveTab] = useState('flashcards')
-  const [flashcards, setFlashcards] = useState(null)
-  const [flashcardsLoading, setFlashcardsLoading] = useState(false)
-  const [quiz, setQuiz] = useState(null)
-  const [quizLoading, setQuizLoading] = useState(false)
-  const [selectedAnswers, setSelectedAnswers] = useState({})
-  const [revealedAnswers, setRevealedAnswers] = useState({})
-  const [plan, setPlan] = useState(null)
-  const [planLoading, setPlanLoading] = useState(false)
-
-  const [currentCardIndex, setCurrentCardIndex] = useState(0)
-  const [isFlipped, setIsFlipped] = useState(false)
-  const [flashcardStudyMode, setFlashcardStudyMode] = useState(false)
 
   const { theme, toggleTheme } = useTheme()
   const [editingNote, setEditingNote] = useState(false)
@@ -60,32 +47,11 @@ function App() {
       if (editingNote) setEditingNote(false)
       else { setEditTitle(selectedNote.title); setEditContent(selectedNote.content); setEditingNote(true) }
       e.preventDefault()
-      return
-    }
-
-    if (flashcardStudyMode && flashcards?.length > 0) {
-      if (e.key === 'ArrowLeft') {
-        setCurrentCardIndex((i) => Math.max(0, i - 1))
-        setIsFlipped(false)
-        e.preventDefault()
-      } else if (e.key === 'ArrowRight') {
-        setCurrentCardIndex((i) => Math.min(flashcards.length - 1, i + 1))
-        setIsFlipped(false)
-        e.preventDefault()
-      } else if ((e.key === ' ' || e.key === 'Enter') && !inInput) {
-        setIsFlipped((f) => !f)
-        e.preventDefault()
-      }
     }
   })
 
-  const isGroupDetail = view === 'group-detail'
-  const study = isGroupDetail
-    ? api.studyFor('group', selectedGroup?.id)
-    : api.studyFor('note', selectedNote?.id)
 
   const fetchNotes = async () => {
-    setError('')
     try {
       setNotes(await api.notes.list())
     } catch (e) {
@@ -134,7 +100,6 @@ function App() {
 
   const openNote = async (noteId) => {
     setError('')
-    resetStudyTools()
     setEditingNote(false)
     try {
       const note = await api.notes.get(noteId)
@@ -142,7 +107,6 @@ function App() {
       setEditTitle(note.title)
       setEditContent(note.content)
       setView('detail')
-      await loadSavedStudyTools(api.studyFor('note', noteId))
     } catch (e) {
       setError(e.message)
     }
@@ -189,11 +153,9 @@ function App() {
 
   const openGroup = async (groupId) => {
     setError('')
-    resetStudyTools()
     try {
       setSelectedGroup(await api.groups.get(groupId))
       setView('group-detail')
-      await loadSavedStudyTools(api.studyFor('group', groupId))
     } catch (e) {
       setError(e.message)
     }
@@ -215,312 +177,12 @@ function App() {
     }
   }
 
-  const resetStudyTools = () => {
-    setFlashcards(null)
-    setQuiz(null)
-    setPlan(null)
-    setSelectedAnswers({})
-    setRevealedAnswers({})
-    setActiveTab('flashcards')
-    setCurrentCardIndex(0)
-    setIsFlipped(false)
-    setFlashcardStudyMode(false)
-  }
-
-  const loadSavedStudyTools = async (study) => {
-    const tryLoad = async (kind, setter) => {
-      try {
-        setter(await study.latest(kind))
-      } catch { /* no saved data */ }
-    }
-
-    await Promise.all([
-      tryLoad('flashcards', (data) => setFlashcards(data.flashcards)),
-      tryLoad('quiz', (data) => setQuiz(data.quiz)),
-      tryLoad('study-plan', (data) => setPlan(data.plan)),
-    ])
-  }
-
-  const generateFlashcards = async () => {
-    setFlashcardsLoading(true)
-    setError('')
-    try {
-      const data = await study.generate('flashcards')
-      setFlashcards(data.flashcards)
-      setCurrentCardIndex(0)
-      setIsFlipped(false)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setFlashcardsLoading(false)
-    }
-  }
-
-  const generateQuiz = async () => {
-    setQuizLoading(true)
-    setError('')
-    setSelectedAnswers({})
-    setRevealedAnswers({})
-    try {
-      const data = await study.generate('quiz')
-      setQuiz(data.quiz)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setQuizLoading(false)
-    }
-  }
-
-  const generatePlan = async () => {
-    setPlanLoading(true)
-    setError('')
-    try {
-      const data = await study.generate('study-plan')
-      setPlan(data.plan)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setPlanLoading(false)
-    }
-  }
-
-  const selectAnswer = (qi, choice) => {
-    if (revealedAnswers[qi]) return
-    setSelectedAnswers((prev) => ({ ...prev, [qi]: choice }))
-  }
-
-  const revealAnswer = (qi) => {
-    setRevealedAnswers((prev) => ({ ...prev, [qi]: true }))
-  }
-
   useEffect(() => {
-    fetchNotes()
-    fetchGroups()
+    const load = async () => {
+      await Promise.all([fetchNotes(), fetchGroups()])
+    }
+    load()
   }, [])
-
-  const renderStudyTabs = () => (
-    <>
-      <div className="tabs">
-        <button
-          className={`tab${activeTab === 'flashcards' ? ' active' : ''}`}
-          onClick={() => setActiveTab('flashcards')}
-        >
-          Flashcards
-        </button>
-        <button
-          className={`tab${activeTab === 'quiz' ? ' active' : ''}`}
-          onClick={() => setActiveTab('quiz')}
-        >
-          Quiz
-        </button>
-        <button
-          className={`tab${activeTab === 'plan' ? ' active' : ''}`}
-          onClick={() => setActiveTab('plan')}
-        >
-          Plan
-        </button>
-      </div>
-
-      {activeTab === 'flashcards' && (
-        <div className="tab-content">
-          {!flashcards && (
-            <button className="btn btn-primary" onClick={generateFlashcards} disabled={flashcardsLoading}>
-              {flashcardsLoading ? 'Generating\u2026' : 'Generate Flashcards'}
-            </button>
-          )}
-
-          {flashcards && flashcards.length === 0 && <p className="empty">No flashcards returned.</p>}
-
-          {flashcards && flashcards.length > 0 && !flashcardStudyMode && (
-            <div className="set-card">
-              <div className="set-card-top">
-                <div className="set-card-info">
-                  <span className="set-card-badge">{flashcards.length} cards</span>
-                  <h3 className="set-card-title">
-                    {isGroupDetail ? selectedGroup?.name : selectedNote?.title}
-                  </h3>
-                  <span className="set-card-meta">Flashcard set &middot; Ready to study</span>
-                </div>
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => { setFlashcardStudyMode(true); setCurrentCardIndex(0); setIsFlipped(false) }}
-                >
-                  Preview
-                </button>
-              </div>
-              <button
-                className="btn btn-secondary btn-sm"
-                onClick={() => { setFlashcards(null); setCurrentCardIndex(0); setIsFlipped(false); setFlashcardStudyMode(false) }}
-              >
-                Regenerate
-              </button>
-            </div>
-          )}
-
-          {flashcards && flashcards.length > 0 && flashcardStudyMode && (() => {
-            const card = flashcards[currentCardIndex]
-            const total = flashcards.length
-            const isFirst = currentCardIndex === 0
-            const isLast = currentCardIndex === total - 1
-
-            return (
-              <div className="flashcard-study">
-                <div className="flashcard-progress">
-                  <span>{currentCardIndex + 1} / {total}</span>
-                  <button
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setFlashcardStudyMode(false)}
-                  >
-                    &larr; Back to set
-                  </button>
-                </div>
-
-                <div
-                  className={`flashcard-container${isFlipped ? ' flipped' : ''}`}
-                  onClick={() => setIsFlipped((f) => !f)}
-                >
-                  <div className="flashcard-inner">
-                    <div className="flashcard-face flashcard-front">
-                      <div className="flashcard-content-area">
-                        <span className="flashcard-label">Question</span>
-                        <h3 className="flashcard-text">{card.question}</h3>
-                      </div>
-                      <div className="flashcard-action-strip">
-                        <span>Tap to reveal answer</span>
-                      </div>
-                    </div>
-                    <div className="flashcard-face flashcard-back">
-                      <div className="flashcard-content-area">
-                        <span className="flashcard-label">Answer</span>
-                        <h3 className="flashcard-text">{card.answer}</h3>
-                      </div>
-                      <div className="flashcard-action-strip">
-                        <span>Tap to see question</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flashcard-nav">
-                  <button
-                    className="btn btn-secondary"
-                    disabled={isFirst}
-                    onClick={() => { setCurrentCardIndex((i) => i - 1); setIsFlipped(false) }}
-                  >
-                    &larr; Previous
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    disabled={isLast}
-                    onClick={() => { setCurrentCardIndex((i) => i + 1); setIsFlipped(false) }}
-                  >
-                    Next &rarr;
-                  </button>
-                </div>
-              </div>
-            )
-          })()}
-        </div>
-      )}
-
-      {activeTab === 'quiz' && (
-        <div className="tab-content">
-          <button className="btn btn-primary" onClick={generateQuiz} disabled={quizLoading}>
-            {quizLoading ? 'Generating\u2026' : 'Generate Quiz'}
-          </button>
-
-          {quiz && quiz.length === 0 && <p className="empty">No quiz questions returned.</p>}
-
-          {quiz && quiz.length > 0 && (() => {
-            const letterIndex = { a: 0, b: 1, c: 2, d: 3 }
-            const normalize = (s) => s?.replace(/^[A-Da-d][.):\s]+/, '').trim().toLowerCase()
-            const findCorrectChoice = (q) => {
-              if (q.choices.includes(q.answer)) return q.answer
-              const idx = letterIndex[q.answer?.trim().toLowerCase()]
-              if (idx !== undefined && q.choices[idx]) return q.choices[idx]
-              const norm = normalize(q.answer)
-              const found = q.choices.find((c) => normalize(c) === norm)
-              if (found) return found
-              return q.choices[0]
-            }
-            return (
-              <div className="card-stack" style={{ marginTop: '1rem' }}>
-                {quiz.map((q, qi) => {
-                  const picked = selectedAnswers[qi]
-                  const revealed = revealedAnswers[qi]
-                  const correctChoice = findCorrectChoice(q)
-                  const isCorrect = picked === correctChoice
-
-                  return (
-                    <div key={qi} className="card">
-                      <p className="quiz-question">{qi + 1}. {q.question}</p>
-
-                      <div className="choices">
-                        {q.choices.map((choice) => {
-                          let cls = 'choice'
-                          if (picked === choice && !revealed) cls += ' selected'
-                          if (revealed && choice === correctChoice) cls += ' correct'
-                          if (revealed && picked === choice && !isCorrect) cls += ' wrong'
-
-                          return (
-                            <button
-                              key={choice}
-                              className={cls}
-                              onClick={() => selectAnswer(qi, choice)}
-                              disabled={revealed}
-                            >
-                              {choice}
-                            </button>
-                          )
-                        })}
-                      </div>
-
-                      {picked && !revealed && (
-                        <button className="btn btn-secondary" onClick={() => revealAnswer(qi)}>
-                          Show Answer
-                        </button>
-                      )}
-
-                      {revealed && (
-                        <p className={`quiz-result ${isCorrect ? 'correct' : 'wrong'}`}>
-                          {isCorrect ? 'Correct!' : `Wrong \u2014 the answer is: ${correctChoice}`}
-                        </p>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )
-          })()}
-        </div>
-      )}
-
-      {activeTab === 'plan' && (
-        <div className="tab-content">
-          <button className="btn btn-primary" onClick={generatePlan} disabled={planLoading}>
-            {planLoading ? 'Generating\u2026' : 'Generate 7-Day Plan'}
-          </button>
-
-          {plan && plan.length === 0 && <p className="empty">No study plan returned.</p>}
-
-          {plan && plan.length > 0 && (
-            <div className="card-stack" style={{ marginTop: '1rem' }}>
-              {plan.map((day) => (
-                <div key={day.day} className="card">
-                  <p className="plan-day">Day {day.day}: {day.focus}</p>
-                  <ul className="plan-tasks">
-                    {day.tasks.map((task, ti) => (
-                      <li key={ti}>{task}</li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </>
-  )
 
   return (
     <div className="app">
@@ -820,7 +482,7 @@ function App() {
           ) : (
             <>
               <h2>{selectedNote.title}</h2>
-              {renderStudyTabs()}
+              <StudyTabs owner="note" id={selectedNote.id} title={selectedNote.title} onError={setError} />
               <div className="content-block">{selectedNote.content}</div>
             </>
           )}
@@ -846,7 +508,7 @@ function App() {
               <span key={note.id} className="group-note-chip">{note.title}</span>
             ))}
           </div>
-          {renderStudyTabs()}
+          <StudyTabs owner="group" id={selectedGroup.id} title={selectedGroup.name} onError={setError} />
           <div className="content-block">
             {selectedGroup.notes.map((note, i) => (
               <div key={note.id}>
