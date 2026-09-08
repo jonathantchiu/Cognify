@@ -34,3 +34,20 @@ def test_update_bumps_updated_at(client, note):
     assert note["updated_at"] is not None
     res = client.put(f"/api/notes/{note['id']}", json={"title": "New", "content": "c"})
     assert res.json()["updated_at"] >= note["updated_at"]
+
+
+def test_list_notes_search_and_pagination(client):
+    for title, content in [("Cells", "mitosis"), ("Atoms", "protons"), ("Mito", "power")]:
+        client.post("/api/notes", json={"title": title, "content": content})
+
+    titles = [n["title"] for n in client.get("/api/notes", params={"q": "mito"}).json()]
+    assert sorted(titles) == ["Cells", "Mito"]
+
+    assert client.get("/api/notes", params={"q": "PROTON"}).json()[0]["title"] == "Atoms"
+    assert client.get("/api/notes", params={"q": "zzz"}).json() == []
+
+    page = client.get("/api/notes", params={"limit": 2}).json()
+    assert len(page) == 2
+    rest = client.get("/api/notes", params={"limit": 2, "offset": 2}).json()
+    assert len(rest) == 1
+    assert client.get("/api/notes", params={"limit": 0}).status_code == 422

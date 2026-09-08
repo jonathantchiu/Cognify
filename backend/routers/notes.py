@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from database import get_db
@@ -19,8 +20,17 @@ def create_note(payload: NoteCreate, db: Session = Depends(get_db)):
 
 
 @router.get("", response_model=list[NoteOut])
-def list_notes(db: Session = Depends(get_db)):
-    return db.query(Note).order_by(Note.created_at.desc()).all()
+def list_notes(
+    q: str | None = Query(None, min_length=1, max_length=200, description="Search title/content"),
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    query = db.query(Note)
+    if q:
+        pattern = f"%{q}%"
+        query = query.filter(or_(Note.title.ilike(pattern), Note.content.ilike(pattern)))
+    return query.order_by(Note.created_at.desc()).offset(offset).limit(limit).all()
 
 
 @router.get("/{note_id}", response_model=NoteOut)
