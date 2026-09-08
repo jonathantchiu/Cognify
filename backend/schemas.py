@@ -1,16 +1,30 @@
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+# Roughly 12-15k tokens: comfortably inside the model context with room for the prompt.
+MAX_NOTE_CONTENT = 50_000
 
 
-class NoteCreate(BaseModel):
+class NoteBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
-    content: str = Field(..., min_length=1)
+    content: str = Field(..., min_length=1, max_length=MAX_NOTE_CONTENT)
+
+    @field_validator("title", "content")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("must not be blank")
+        return value
 
 
-class NoteUpdate(BaseModel):
-    title: str = Field(..., min_length=1, max_length=255)
-    content: str = Field(..., min_length=1)
+class NoteCreate(NoteBase):
+    pass
+
+
+class NoteUpdate(NoteBase):
+    pass
 
 
 class NoteOut(BaseModel):

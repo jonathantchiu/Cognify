@@ -51,3 +51,12 @@ def test_list_notes_search_and_pagination(client):
     rest = client.get("/api/notes", params={"limit": 2, "offset": 2}).json()
     assert len(rest) == 1
     assert client.get("/api/notes", params={"limit": 0}).status_code == 422
+
+
+def test_note_fields_are_trimmed_and_bounded(client):
+    res = client.post("/api/notes", json={"title": "  Padded  ", "content": "\n body \n"})
+    assert res.json() == {**res.json(), "title": "Padded", "content": "body"}
+
+    assert client.post("/api/notes", json={"title": "   ", "content": "x"}).status_code == 422
+    too_long = "x" * 50_001
+    assert client.post("/api/notes", json={"title": "t", "content": too_long}).status_code == 422
