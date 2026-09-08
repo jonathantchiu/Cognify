@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -8,13 +9,18 @@ from sqlalchemy.orm import Session
 import migrations
 from config import get_settings
 from database import Base, engine, get_db
+from logging_config import configure_logging
 from routers import groups, notes, study
+
+configure_logging()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     migrations.run_all(engine)
+    logger.info("Cognify API ready (model=%s)", get_settings().openai_model)
     yield
 
 

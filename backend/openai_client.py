@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 
 from openai import OpenAI
 from pydantic import ValidationError
@@ -57,6 +58,7 @@ def _call_openai(system_prompt: str, content: str) -> dict:
     last_error: Exception | None = None
 
     for attempt in range(MAX_JSON_RETRIES + 1):
+        started = time.perf_counter()
         response = client.chat.completions.create(
             model=settings.openai_model,
             messages=[
@@ -67,6 +69,15 @@ def _call_openai(system_prompt: str, content: str) -> dict:
             response_format={"type": "json_object"},
         )
         raw = response.choices[0].message.content or ""
+        usage = getattr(response, "usage", None)
+        logger.info(
+            "openai call model=%s attempt=%d elapsed=%.2fs prompt_tokens=%s completion_tokens=%s",
+            settings.openai_model,
+            attempt + 1,
+            time.perf_counter() - started,
+            getattr(usage, "prompt_tokens", None),
+            getattr(usage, "completion_tokens", None),
+        )
         try:
             return json.loads(raw)
         except json.JSONDecodeError as e:
