@@ -6,6 +6,8 @@ import StudyTabs from './components/study/StudyTabs'
 import TopBar from './components/TopBar'
 import ErrorBanner from './components/ErrorBanner'
 import NoteForm from './components/NoteForm'
+import NotesList from './components/NotesList'
+import GroupsList from './components/GroupsList'
 import './App.css'
 
 function App() {
@@ -16,13 +18,7 @@ function App() {
 
   const [groups, setGroups] = useState([])
   const [selectedGroup, setSelectedGroup] = useState(null)
-  const [checkedNotes, setCheckedNotes] = useState(new Set())
-  const [showGroupForm, setShowGroupForm] = useState(false)
-  const [groupName, setGroupName] = useState('')
   const [listTab, setListTab] = useState('notes')
-  const [selectMode, setSelectMode] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [sortOrder, setSortOrder] = useState('newest')
 
   const { theme, toggleTheme } = useTheme()
   const [editingNote, setEditingNote] = useState(false)
@@ -76,8 +72,7 @@ function App() {
     }
   }
 
-  const deleteNote = async (noteId, ev) => {
-    if (ev) ev.stopPropagation()
+  const deleteNote = async (noteId) => {
     if (!window.confirm('Delete this note? This will also remove its flashcards, quizzes, and study plans.')) return
     setError('')
     try {
@@ -118,27 +113,15 @@ function App() {
     }
   }
 
-  const toggleCheck = (noteId) => {
-    setCheckedNotes((prev) => {
-      const next = new Set(prev)
-      if (next.has(noteId)) next.delete(noteId)
-      else next.add(noteId)
-      return next
-    })
-  }
-
-  const createGroup = async (e) => {
-    e.preventDefault()
-    if (!groupName.trim()) return
+  const createGroup = async (name, noteIds) => {
     setError('')
     try {
-      await api.groups.create({ name: groupName.trim(), note_ids: [...checkedNotes] })
-      setCheckedNotes(new Set())
-      setGroupName('')
-      setShowGroupForm(false)
+      await api.groups.create({ name, note_ids: noteIds })
       await fetchGroups()
+      return true
     } catch (e) {
       setError(e.message)
+      return false
     }
   }
 
@@ -152,8 +135,7 @@ function App() {
     }
   }
 
-  const deleteGroup = async (groupId, ev) => {
-    if (ev) ev.stopPropagation()
+  const deleteGroup = async (groupId) => {
     if (!window.confirm('Ungroup these notes? The notes themselves will not be deleted.')) return
     setError('')
     try {
@@ -195,173 +177,18 @@ function App() {
         </section>
       )}
 
-      {/* ── Notes tab ── */}
-      {view === 'list' && listTab === 'notes' && (() => {
-        const q = searchQuery.toLowerCase()
-        const filtered = q
-          ? notes.filter((n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q))
-          : notes
-        const sorted = [...filtered].sort((a, b) => {
-          if (sortOrder === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
-          if (sortOrder === 'alpha') return a.title.localeCompare(b.title)
-          return new Date(b.created_at) - new Date(a.created_at)
-        })
+      {view === 'list' && listTab === 'notes' && (
+        <NotesList
+          notes={notes}
+          groupCount={groups.length}
+          onOpen={openNote}
+          onDelete={deleteNote}
+          onCreateGroup={createGroup}
+        />
+      )}
 
-        return (
-        <section className="section">
-          <div className="stats-bar">
-            <div className="stat-card">
-              <span className="stat-value">{notes.length}</span>
-              <span className="stat-label">Notes</span>
-            </div>
-            <div className="stat-card">
-              <span className="stat-value">{groups.length}</span>
-              <span className="stat-label">Groups</span>
-            </div>
-          </div>
-
-          <input
-            type="text"
-            className="search-bar"
-            placeholder="Search notes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-
-          <div className="list-header">
-            <h2>Notes</h2>
-            <div className="list-header-actions">
-              <div className="sort-group">
-                {['newest', 'oldest', 'alpha'].map((key) => (
-                  <button
-                    key={key}
-                    className={`sort-btn${sortOrder === key ? ' active' : ''}`}
-                    onClick={() => setSortOrder(key)}
-                  >
-                    {key === 'newest' ? 'Newest' : key === 'oldest' ? 'Oldest' : 'A\u2013Z'}
-                  </button>
-                ))}
-              </div>
-              {selectMode && checkedNotes.size >= 2 && !showGroupForm && (
-                <button className="btn btn-primary" onClick={() => setShowGroupForm(true)}>
-                  Group ({checkedNotes.size})
-                </button>
-              )}
-              <button
-                className={`btn ${selectMode ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => {
-                  setSelectMode((m) => !m)
-                  setCheckedNotes(new Set())
-                  setShowGroupForm(false)
-                  setGroupName('')
-                }}
-              >
-                {selectMode ? 'Done' : 'Select'}
-              </button>
-            </div>
-          </div>
-
-          {showGroupForm && (
-            <form onSubmit={createGroup} className="group-form">
-              <input
-                className="form-input"
-                placeholder="Group name"
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                autoFocus
-                required
-              />
-              <button type="submit" className="btn btn-primary">Create Group</button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => { setShowGroupForm(false); setGroupName('') }}
-              >
-                Cancel
-              </button>
-            </form>
-          )}
-
-          {notes.length === 0 ? (
-            <p className="empty">No notes yet. Create one to get started!</p>
-          ) : sorted.length === 0 ? (
-            <p className="empty">No notes match &ldquo;{searchQuery}&rdquo;</p>
-          ) : (
-            <div className="card-stack">
-              {sorted.map((note) => (
-                <div
-                  key={note.id}
-                  className="note-card"
-                  onClick={() => selectMode ? toggleCheck(note.id) : openNote(note.id)}
-                >
-                  <div className="note-card-body">
-                    {selectMode && (
-                      <input
-                        type="checkbox"
-                        className="note-checkbox"
-                        checked={checkedNotes.has(note.id)}
-                        onChange={() => toggleCheck(note.id)}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    )}
-                    <div className="note-card-info">
-                      <span className="note-card-title">{note.title}</span>
-                      <span className="note-card-meta">
-                        {new Date(note.created_at).toLocaleDateString()}
-                      </span>
-                    </div>
-                  </div>
-                  {selectMode && (
-                    <button
-                      className="btn btn-danger btn-sm"
-                      onClick={(e) => deleteNote(note.id, e)}
-                    >
-                      Delete
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-        )
-      })()}
-
-      {/* ── Groups tab ── */}
       {view === 'list' && listTab === 'groups' && (
-        <section className="section">
-          <div className="list-header">
-            <h2>Groups</h2>
-          </div>
-
-          {groups.length === 0 ? (
-            <p className="empty">No groups yet. Select 2+ notes from the Notes tab to create a group.</p>
-          ) : (
-            <div className="card-stack">
-              {groups.map((group) => (
-                <div
-                  key={group.id}
-                  className="note-card group-card"
-                  onClick={() => openGroup(group.id)}
-                >
-                  <div className="note-card-body">
-                    <span className="group-icon">&#128194;</span>
-                    <div className="note-card-info">
-                      <span className="note-card-title">{group.name}</span>
-                      <span className="note-card-meta">{group.notes.length} notes</span>
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn-danger btn-sm"
-                    onClick={(e) => deleteGroup(group.id, e)}
-                  >
-                    Ungroup
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+        <GroupsList groups={groups} onOpen={openGroup} onDelete={deleteGroup} />
       )}
 
       {/* ── Note detail view ── */}
