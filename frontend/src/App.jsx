@@ -2,12 +2,13 @@ import { useState, useEffect } from 'react'
 import * as api from './api'
 import { useTheme } from './hooks/useTheme'
 import { useKeydown, isTypingTarget } from './hooks/useKeydown'
-import StudyTabs from './components/study/StudyTabs'
 import TopBar from './components/TopBar'
 import ErrorBanner from './components/ErrorBanner'
 import NoteForm from './components/NoteForm'
 import NotesList from './components/NotesList'
 import GroupsList from './components/GroupsList'
+import NoteDetail from './components/NoteDetail'
+import GroupDetail from './components/GroupDetail'
 import './App.css'
 
 function App() {
@@ -191,76 +192,25 @@ function App() {
         <GroupsList groups={groups} onOpen={openGroup} onDelete={deleteGroup} />
       )}
 
-      {/* ── Note detail view ── */}
       {view === 'detail' && selectedNote && (
-        <section className="section">
-          <div className="detail-header">
-            <button className="btn btn-secondary" onClick={() => setView('list')}>
-              &larr; Back
-            </button>
-            <div className="detail-header-actions">
-              {!editingNote ? (
-                <button className="btn btn-secondary" onClick={() => setEditingNote(true)}>
-                  Edit
-                </button>
-              ) : (
-                <button className="btn btn-secondary" onClick={() => setEditingNote(false)}>
-                  Cancel
-                </button>
-              )}
-              <button className="btn btn-danger" onClick={() => deleteNote(selectedNote.id)}>
-                Delete Note
-              </button>
-            </div>
-          </div>
-          {editingNote ? (
-            <NoteForm
-              key={selectedNote.id}
-              initial={selectedNote}
-              submitLabel="Save"
-              rows={8}
-              onSubmit={updateNote}
-            />
-          ) : (
-            <>
-              <h2>{selectedNote.title}</h2>
-              <StudyTabs owner="note" id={selectedNote.id} title={selectedNote.title} onError={setError} />
-              <div className="content-block">{selectedNote.content}</div>
-            </>
-          )}
-        </section>
+        <NoteDetail
+          note={selectedNote}
+          editing={editingNote}
+          onEditToggle={() => setEditingNote((v) => !v)}
+          onSave={updateNote}
+          onDelete={() => deleteNote(selectedNote.id)}
+          onBack={() => setView('list')}
+          onError={setError}
+        />
       )}
 
-      {/* ── Group detail view ── */}
       {view === 'group-detail' && selectedGroup && (
-        <section className="section">
-          <div className="detail-header">
-            <button className="btn btn-secondary" onClick={() => setView('list')}>
-              &larr; Back
-            </button>
-            <button className="btn btn-danger" onClick={() => deleteGroup(selectedGroup.id)}>
-              Ungroup
-            </button>
-          </div>
-          <h2>
-            <span className="group-icon">&#128194;</span> {selectedGroup.name}
-          </h2>
-          <div className="group-notes-list">
-            {selectedGroup.notes.map((note) => (
-              <span key={note.id} className="group-note-chip">{note.title}</span>
-            ))}
-          </div>
-          <StudyTabs owner="group" id={selectedGroup.id} title={selectedGroup.name} onError={setError} />
-          <div className="content-block">
-            {selectedGroup.notes.map((note, i) => (
-              <div key={note.id}>
-                {i > 0 && <hr className="content-divider" />}
-                <h3>{note.title}</h3>
-                <p>{note.content}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+        <GroupDetail
+          group={selectedGroup}
+          onDelete={() => deleteGroup(selectedGroup.id)}
+          onBack={() => setView('list')}
+          onError={setError}
+        />
       )}
     </div>
   )
