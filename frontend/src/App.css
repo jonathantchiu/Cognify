@@ -929,6 +929,54 @@ body {
   margin: 0;
 }
 
+.plan-progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.plan-progress-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.plan-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.2s ease;
+}
+
+.plan-progress-label {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.plan-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.plan-task input {
+  margin-top: 0.3rem;
+  accent-color: var(--primary);
+}
+
+.plan-tasks li.done span {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+.plan-day-done {
+  opacity: 0.7;
+}
+
 .plan-tasks li {
   margin-bottom: 0.25rem;
 }

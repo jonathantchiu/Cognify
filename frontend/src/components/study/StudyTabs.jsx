@@ -80,7 +80,12 @@ export default function StudyTabs({ owner, id, title, onError }) {
           <QuizPanel quiz={data.quiz} loading={loading.quiz} onGenerate={() => generate('quiz', 'quiz')} />
         )}
         {activeTab === 'plan' && (
-          <PlanPanel plan={data.plan} loading={loading.plan} onGenerate={() => generate('study-plan', 'plan')} />
+          <PlanPanel
+            plan={data.plan}
+            loading={loading.plan}
+            onGenerate={() => generate('study-plan', 'plan')}
+            storageKey={`${owner}:${id}`}
+          />
         )}
       </div>
     </>
