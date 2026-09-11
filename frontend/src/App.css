@@ -896,6 +896,24 @@ body {
 
 /* ── Study plan ─────────────────────────────────────── */
 
+.quiz-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--primary-light);
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quiz-summary-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .plan-day {
   font-weight: 600;
   margin-bottom: 0.5rem;

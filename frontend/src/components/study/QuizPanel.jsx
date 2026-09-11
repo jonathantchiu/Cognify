@@ -11,6 +11,21 @@ export default function QuizPanel({ quiz, loading, onGenerate }) {
     onGenerate()
   }
 
+  const revealedCount = quiz ? quiz.filter((_, qi) => revealed[qi]).length : 0
+  const correctCount = quiz
+    ? quiz.filter((q, qi) => revealed[qi] && selected[qi] === findCorrectChoice(q)).length
+    : 0
+  const finished = quiz && quiz.length > 0 && revealedCount === quiz.length
+
+  const revealAll = () => {
+    setRevealed(Object.fromEntries(quiz.map((_, qi) => [qi, true])))
+  }
+
+  const retry = () => {
+    setSelected({})
+    setRevealed({})
+  }
+
   return (
     <>
       <button className="btn btn-primary" onClick={generate} disabled={loading}>
@@ -18,6 +33,21 @@ export default function QuizPanel({ quiz, loading, onGenerate }) {
       </button>
 
       {quiz && quiz.length === 0 && <p className="empty">No quiz questions returned.</p>}
+
+      {quiz && quiz.length > 0 && (
+        <div className="quiz-summary">
+          <span className="quiz-summary-score">
+            {finished ? `Score: ${correctCount} / ${quiz.length}` : `${revealedCount} / ${quiz.length} answered`}
+          </span>
+          <div className="quiz-summary-actions">
+            {finished ? (
+              <button className="btn btn-secondary btn-sm" onClick={retry}>Retry</button>
+            ) : (
+              <button className="btn btn-secondary btn-sm" onClick={revealAll}>Reveal all</button>
+            )}
+          </div>
+        </div>
+      )}
 
       {quiz && quiz.length > 0 && (
         <div className="card-stack" style={{ marginTop: '1rem' }}>
