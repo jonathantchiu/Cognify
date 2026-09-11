@@ -1,16 +1,30 @@
 import { useState } from 'react'
+import { shuffle } from '../../lib/shuffle'
 import { useKeydown, isTypingTarget } from '../../hooks/useKeydown'
 
 export default function FlashcardsPanel({ flashcards, loading, title, onGenerate, onClear }) {
   const [studyMode, setStudyMode] = useState(false)
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
+  // null = original order; otherwise a shuffled copy of the current set.
+  const [order, setOrder] = useState(null)
 
-  const total = flashcards?.length ?? 0
+  const deck = order ?? flashcards
+  const total = deck?.length ?? 0
 
   const goTo = (i) => {
     setIndex(Math.max(0, Math.min(total - 1, i)))
     setFlipped(false)
+  }
+
+  const reshuffle = () => {
+    setOrder(shuffle(flashcards))
+    goTo(0)
+  }
+
+  const restoreOrder = () => {
+    setOrder(null)
+    goTo(0)
   }
 
   useKeydown((e) => {
@@ -23,6 +37,9 @@ export default function FlashcardsPanel({ flashcards, loading, title, onGenerate
       e.preventDefault()
     } else if (e.key === ' ' || e.key === 'Enter') {
       setFlipped((f) => !f)
+      e.preventDefault()
+    } else if (e.key.toLowerCase() === 's') {
+      reshuffle()
       e.preventDefault()
     }
   })
@@ -50,22 +67,34 @@ export default function FlashcardsPanel({ flashcards, loading, title, onGenerate
             Preview
           </button>
         </div>
-        <button className="btn btn-secondary btn-sm" onClick={() => { setStudyMode(false); goTo(0); onClear() }}>
+        <button
+          className="btn btn-secondary btn-sm"
+          onClick={() => { setStudyMode(false); setOrder(null); goTo(0); onClear() }}
+        >
           Regenerate
         </button>
       </div>
     )
   }
 
-  const card = flashcards[index]
+  const card = deck[index]
 
   return (
     <div className="flashcard-study">
       <div className="flashcard-progress">
-        <span>{index + 1} / {total}</span>
-        <button className="btn btn-secondary btn-sm" onClick={() => setStudyMode(false)}>
-          &larr; Back to set
-        </button>
+        <span>{index + 1} / {total}{order && ' · shuffled'}</span>
+        <div className="flashcard-progress-actions">
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={order ? restoreOrder : reshuffle}
+            title="Shuffle (S)"
+          >
+            {order ? 'Unshuffle' : 'Shuffle'}
+          </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => setStudyMode(false)}>
+            &larr; Back to set
+          </button>
+        </div>
       </div>
 
       <div

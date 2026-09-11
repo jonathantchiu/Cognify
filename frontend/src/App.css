@@ -720,6 +720,11 @@ body {
   color: var(--text-secondary);
 }
 
+.flashcard-progress-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .flashcard-container {
   width: 800px;
   max-width: 100%;
@@ -959,7 +964,12 @@ body {
     padding: 0 24px;
   }
 
-  .flashcard-container {
+  .flashcard-progress-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.flashcard-container {
     height: 360px;
   }
 
@@ -994,7 +1004,12 @@ body {
     gap: 0.5rem;
   }
 
-  .flashcard-container {
+  .flashcard-progress-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.flashcard-container {
     height: 320px;
   }
 
