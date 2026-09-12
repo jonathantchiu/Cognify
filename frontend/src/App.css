@@ -994,6 +994,15 @@ body {
 
 /* ── Empty state ────────────────────────────────────── */
 
+.error-fallback {
+  text-align: center;
+  padding: 3rem 1rem;
+}
+
+.error-fallback .btn {
+  margin-top: 1rem;
+}
+
 .empty {
   text-align: center;
   color: var(--text-muted);
