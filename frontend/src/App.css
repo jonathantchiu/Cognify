@@ -313,6 +313,17 @@ body {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.form-hint {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.form-hint-warn {
+  color: var(--warning);
+}
+
 .form-input:focus,
 .form-textarea:focus {
   outline: none;

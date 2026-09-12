@@ -19,3 +19,8 @@ export function filterNotes(notes, query) {
     (n) => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q),
   )
 }
+
+// Mirrors MAX_NOTE_CONTENT on the backend.
+export const MAX_CONTENT = 50_000
+
+export const wordCount = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0)
