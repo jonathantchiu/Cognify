@@ -1,5 +1,6 @@
 import NoteForm from './NoteForm'
 import StudyTabs from './study/StudyTabs'
+import { timeAgo, wasEdited } from '../lib/time'
 
 export default function NoteDetail({ note, editing, onEditToggle, onSave, onDelete, onBack, onError }) {
   return (
@@ -23,6 +24,10 @@ export default function NoteDetail({ note, editing, onEditToggle, onSave, onDele
       ) : (
         <>
           <h2>{note.title}</h2>
+          <p className="detail-meta">
+            Created {new Date(note.created_at).toLocaleDateString()}
+            {wasEdited(note) && ` \u00b7 edited ${timeAgo(note.updated_at)}`}
+          </p>
           <StudyTabs owner="note" id={note.id} title={note.title} onError={onError} />
           <div className="content-block">{note.content}</div>
         </>

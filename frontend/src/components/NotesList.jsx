@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { SORTS, sortNotes, filterNotes } from '../lib/notes'
+import { timeAgo, wasEdited } from '../lib/time'
 
 export default function NotesList({ notes, groupCount, onOpen, onDelete, onCreateGroup }) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -139,8 +140,9 @@ export default function NotesList({ notes, groupCount, onOpen, onDelete, onCreat
                 )}
                 <div className="note-card-info">
                   <span className="note-card-title">{note.title}</span>
-                  <span className="note-card-meta">
+                  <span className="note-card-meta" title={new Date(note.created_at).toLocaleString()}>
                     {new Date(note.created_at).toLocaleDateString()}
+                    {wasEdited(note) && ` \u00b7 edited ${timeAgo(note.updated_at)}`}
                   </span>
                 </div>
               </div>

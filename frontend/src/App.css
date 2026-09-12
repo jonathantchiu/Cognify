@@ -559,6 +559,12 @@ body {
   gap: 0.5rem;
 }
 
+.detail-meta {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
 .content-block {
   background: var(--surface);
   border-radius: var(--radius);
