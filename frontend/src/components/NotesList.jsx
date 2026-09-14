@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { SORTS, sortNotes, filterNotes } from '../lib/notes'
 import { timeAgo, wasEdited } from '../lib/time'
+import { useDebounce } from '../hooks/useDebounce'
 
 export default function NotesList({ notes, groupCount, onOpen, onDelete, onCreateGroup }) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -10,7 +11,8 @@ export default function NotesList({ notes, groupCount, onOpen, onDelete, onCreat
   const [showGroupForm, setShowGroupForm] = useState(false)
   const [groupName, setGroupName] = useState('')
 
-  const sorted = sortNotes(filterNotes(notes, searchQuery), sortOrder)
+  const debouncedQuery = useDebounce(searchQuery)
+  const sorted = sortNotes(filterNotes(notes, debouncedQuery), sortOrder)
 
   const toggleCheck = (id) =>
     setChecked((prev) => {
@@ -110,7 +112,7 @@ export default function NotesList({ notes, groupCount, onOpen, onDelete, onCreat
       {notes.length === 0 ? (
         <p className="empty">No notes yet. Create one to get started!</p>
       ) : sorted.length === 0 ? (
-        <p className="empty">No notes match &ldquo;{searchQuery}&rdquo;</p>
+        <p className="empty">No notes match &ldquo;{debouncedQuery}&rdquo;</p>
       ) : (
         <div className="card-stack">
           {sorted.map((note) => (
