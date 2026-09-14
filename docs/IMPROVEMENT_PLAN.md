@@ -26,22 +26,30 @@ area and roughly ordered by priority. Check items off as they land.
 
 ## Frontend
 
-- [ ] Extract an `api.js` client module (no more raw `fetch` in components)
-- [ ] Break `App.jsx` (900+ lines) into components
-- [ ] Extract hooks: `useTheme`, `useNotes`, `useGroups`, `useKeyboardShortcuts`
-- [ ] Quiz: score summary once every question is revealed
-- [ ] Flashcards: shuffle button
-- [ ] Study plan: checkable tasks with progress persisted per note
-- [ ] Character/word count on the note editor
-- [ ] Debounce the search input
-- [ ] Add an error boundary so a render crash doesn't blank the page
-- [ ] Accessibility pass: aria labels, focus styles, keyboard access on cards
+- [x] Extract an `api.js` client module (no more raw `fetch` in components)
+- [x] Break `App.jsx` (900+ lines) into components (now ~220 lines)
+- [x] Extract hooks: `useTheme`, `useNotes`, `useGroups`, `useKeyboardShortcuts`
+- [x] Quiz: score summary once every question is revealed
+- [x] Flashcards: shuffle button
+- [x] Study plan: checkable tasks with progress persisted per note
+- [x] Character/word count on the note editor
+- [x] Debounce the search input
+- [x] Add an error boundary so a render crash doesn't blank the page
+- [x] Accessibility pass: aria labels, focus styles, keyboard access on cards
 - [x] Fix `<title>` (currently "frontend") and add a real favicon
 
 ## Tooling / Docs
 
-- [ ] GitHub Actions CI: backend tests + frontend lint/build
+- [x] GitHub Actions CI: backend tests + frontend lint/build
 - [x] `.editorconfig`
-- [ ] `Makefile` with common dev commands
-- [ ] README: API reference, testing section, updated project structure
-- [ ] `CONTRIBUTING.md`
+- [x] `Makefile` with common dev commands
+- [x] README: API reference, testing section, updated project structure
+- [x] `CONTRIBUTING.md`
+
+## Next
+
+- [ ] Alembic instead of hand-rolled startup patches
+- [ ] Server-side search once note counts make client filtering slow
+- [ ] Spaced-repetition scheduling for flashcards
+- [ ] Export flashcards/quizzes as CSV / Anki
+- [ ] Markdown rendering for note content
