@@ -54,10 +54,12 @@ export default function StudyTabs({ owner, id, title, onError }) {
 
   return (
     <>
-      <div className="tabs">
+      <div className="tabs" role="tablist" aria-label="Study tools">
         {TABS.map((t) => (
           <button
             key={t.key}
+            role="tab"
+            aria-selected={activeTab === t.key}
             className={`tab${activeTab === t.key ? ' active' : ''}`}
             onClick={() => setActiveTab(t.key)}
           >
@@ -66,7 +68,7 @@ export default function StudyTabs({ owner, id, title, onError }) {
         ))}
       </div>
 
-      <div className="tab-content">
+      <div className="tab-content" role="tabpanel">
         {activeTab === 'flashcards' && (
           <FlashcardsPanel
             flashcards={data.flashcards}

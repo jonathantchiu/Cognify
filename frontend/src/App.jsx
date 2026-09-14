@@ -160,6 +160,7 @@ function App() {
 
   return (
     <div className="app">
+      <a href="#main" className="skip-link">Skip to content</a>
       <TopBar
         view={view}
         listTab={listTab}
@@ -170,6 +171,7 @@ function App() {
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
+      <main id="main">
       {/* ── Create view ── */}
       {view === 'create' && (
         <section className="section">
@@ -212,6 +214,7 @@ function App() {
           onError={setError}
         />
       )}
+      </main>
     </div>
   )
 }

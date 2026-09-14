@@ -51,6 +51,42 @@ body {
   line-height: 1.5;
 }
 
+/* ── Accessibility ──────────────────────────────────── */
+
+:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.note-card:focus-visible,
+.topbar-brand:focus-visible {
+  box-shadow: 0 0 0 3px var(--primary-light), var(--shadow-md);
+}
+
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: var(--primary);
+  color: #fff;
+  border-radius: var(--radius-sm);
+}
+
+.skip-link:focus {
+  top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
 /* ── Layout ─────────────────────────────────────────── */
 
 .app {

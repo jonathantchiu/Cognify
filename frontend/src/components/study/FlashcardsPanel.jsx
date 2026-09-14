@@ -100,6 +100,10 @@ export default function FlashcardsPanel({ flashcards, loading, title, onGenerate
       <div
         className={`flashcard-container${flipped ? ' flipped' : ''}`}
         onClick={() => setFlipped((f) => !f)}
+        role="button"
+        tabIndex={0}
+        aria-label={flipped ? 'Show question' : 'Show answer'}
+        aria-pressed={flipped}
       >
         <div className="flashcard-inner">
           <div className="flashcard-face flashcard-front">
