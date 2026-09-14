@@ -123,14 +123,40 @@ npm run dev
 
 The Vite dev server runs on `http://localhost:5173` and proxies `/api` requests to `http://localhost:8001`.
 
+```bash
+npm run lint
+npm test
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions. `make help` lists shortcuts for all of the above.
+
 ## Features
 
-- **Notes** -- Create, view, search, sort, and delete notes
-- **Groups** -- Organize notes into folders/groups
-- **Flashcards** -- AI-generated flashcard sets with a flip-card study view
-- **Quizzes** -- Multiple-choice quizzes generated from your notes
-- **Study Plans** -- AI-generated study plans tailored to your content
-- **Persistence** -- All generated study materials are saved and reloaded automatically
+- **Notes** -- Create, edit, search, sort, and delete notes; word/character counter; edit history timestamps
+- **Groups** -- Combine 2+ notes into a group and generate study material across all of them
+- **Flashcards** -- AI-generated flashcard sets with a flip-card study view, shuffle, and keyboard navigation
+- **Quizzes** -- Multiple-choice quizzes with per-question reveal, reveal-all, and a final score
+- **Study Plans** -- 7-day plans with checkable tasks and a progress bar (progress persists per note/group)
+- **Persistence** -- Every generation is stored; the latest is reloaded automatically and full history is available via the API
+- **Dark mode**, keyboard shortcuts (`E` edit, `Esc` back, `←`/`→`/`Space` in flashcards, `S` shuffle)
+
+## API
+
+Interactive docs are served at `/docs` (Swagger) and `/redoc`. Summary:
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/health` | Liveness + DB check |
+| `GET` | `/api/notes?q=&limit=&offset=` | List notes (search title/content) |
+| `POST` | `/api/notes` | Create note |
+| `GET` `PUT` `DELETE` | `/api/notes/{id}` | Read / update / delete note |
+| `GET` `POST` | `/api/groups` | List / create group (`name`, `note_ids` ≥ 2) |
+| `GET` `PATCH` `DELETE` | `/api/groups/{id}` | Read / rename or re-member / delete group |
+| `POST` | `/api/{notes\|groups}/{id}/{kind}` | Generate study material |
+| `GET` | `/api/{notes\|groups}/{id}/{kind}/latest` | Most recent generation |
+| `GET` | `/api/{notes\|groups}/{id}/{kind}/history` | All generations, newest first |
+
+`{kind}` is one of `flashcards`, `quiz`, `study-plan`. Generation endpoints return `502` when the model output fails validation (after one retry) and `400` for an empty group.
 
 ## Project Structure
 
@@ -151,7 +177,11 @@ Cognify/
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── App.jsx        # Main React component
+│   │   ├── App.jsx        # View routing + data loading
+│   │   ├── api.js         # Backend client
+│   │   ├── components/    # TopBar, NotesList, NoteDetail, study/ (Flashcards, Quiz, Plan)
+│   │   ├── hooks/         # useTheme, useKeydown, useLocalStorage
+│   │   ├── lib/           # Pure helpers (unit-tested with vitest)
 │   │   ├── App.css        # Styles
 │   │   └── main.jsx       # Entry point
 │   ├── Dockerfile
