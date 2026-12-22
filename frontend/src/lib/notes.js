@@ -24,3 +24,12 @@ export function filterNotes(notes, query) {
 export const MAX_CONTENT = 50_000
 
 export const wordCount = (text) => (text.trim() ? text.trim().split(/\s+/).length : 0)
+
+// First ~`max` characters of a note body on one line, for card previews.
+export function excerpt(text, max = 180) {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max).trimEnd()}…` : flat
+}
+
+// Rough reading time at 220 wpm, never below 1 minute.
+export const readMinutes = (text) => Math.max(1, Math.round(wordCount(text) / 220))

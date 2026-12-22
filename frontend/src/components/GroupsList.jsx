@@ -1,44 +1,62 @@
-export default function GroupsList({ groups, onOpen, onDelete }) {
+import Icon from './Icon'
+import { formatDate } from '../lib/time'
+import { themeVars } from '../lib/noteTheme'
+
+export default function GroupsList({ groups, onOpen, onDelete, onGoToNotes, themeFor }) {
   return (
-    <section className="section">
-      <div className="list-header">
-        <h2>Groups</h2>
-      </div>
+    <section className="page">
+      <header className="page-head">
+        <h1 className="page-title">Groups</h1>
+        <p className="page-sub">Study several related notes together.</p>
+      </header>
 
       {groups.length === 0 ? (
-        <p className="empty">No groups yet. Select 2+ notes from the Notes tab to create a group.</p>
+        <div className="empty-state">
+          <h2 className="empty-title">No groups yet</h2>
+          <p className="empty-text">
+            Open your notes, choose <strong>Select</strong>, and pick 2 or more notes to bundle them into a group.
+          </p>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onGoToNotes}>
+            Go to Notes <Icon name="arrowRight" size={16} />
+          </button>
+        </div>
       ) : (
-        <div className="card-stack">
-          {groups.map((group) => (
-            <div
-              key={group.id}
-              className="note-card group-card"
-              role="button"
-              tabIndex={0}
-              onClick={() => onOpen(group.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  onOpen(group.id)
-                }
-              }}
-            >
-              <div className="note-card-body">
-                <span className="group-icon" aria-hidden="true">&#128194;</span>
-                <div className="note-card-info">
-                  <span className="note-card-title">{group.name}</span>
-                  <span className="note-card-meta">{group.notes.length} notes</span>
-                </div>
+        <ul className="group-grid" aria-label="Groups">
+          {groups.map((group, i) => (
+            <li key={group.id} className="group-card" style={{ '--i': Math.min(i, 12) }}>
+              <button type="button" className="card-hit" onClick={() => onOpen(group.id)}>
+                <span className="sr-only">Open {group.name}</span>
+              </button>
+              <div className="group-fan" aria-hidden="true">
+                {group.notes.slice(0, 4).map((n, k) => (
+                  <span key={n.id} style={{ '--k': k, ...themeVars(themeFor(n.id)) }} />
+                ))}
+              </div>
+              <div className="group-card-body">
+                <span className="note-card-date">{formatDate(group.created_at)}</span>
+                <h2 className="group-card-title">{group.name}</h2>
+                <p className="group-card-count">
+                  {group.notes.length} {group.notes.length === 1 ? 'note' : 'notes'}
+                </p>
+                <ul className="chip-row" aria-label="Notes in group">
+                  {group.notes.slice(0, 3).map((n) => (
+                    <li key={n.id} className="chip chip-paper" style={themeVars(themeFor(n.id))}>{n.title}</li>
+                  ))}
+                  {group.notes.length > 3 && <li className="chip chip-more">+{group.notes.length - 3}</li>}
+                </ul>
               </div>
               <button
-                className="btn btn-danger btn-sm"
-                onClick={(e) => { e.stopPropagation(); onDelete(group.id) }}
+                type="button"
+                className="icon-btn icon-btn-danger group-card-delete"
+                onClick={() => onDelete(group.id)}
+                aria-label={`Ungroup ${group.name}`}
+                title="Ungroup (keeps the notes)"
               >
-                Ungroup
+                <Icon name="close" size={16} />
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </section>
   )

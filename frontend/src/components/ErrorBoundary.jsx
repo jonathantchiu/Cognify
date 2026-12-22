@@ -17,11 +17,11 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.error) return this.props.children
     return (
-      <div className="section error-fallback" role="alert">
-        <h2>Something went wrong</h2>
-        <p className="empty">{this.state.error.message}</p>
+      <div className="empty-state panel error-fallback" role="alert">
+        <h2 className="empty-title">Something went wrong</h2>
+        <p className="empty-text">{this.state.error.message} Try again, or reload the page if it keeps happening.</p>
         <button className="btn btn-primary" onClick={this.reset}>
-          Try again
+          Try Again
         </button>
       </div>
     )

@@ -20,3 +20,10 @@ export function timeAgo(iso, now = Date.now()) {
 
 export const wasEdited = (note) =>
   note.updated_at && new Date(note.updated_at) - new Date(note.created_at) > 60 * 1000
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const dateTimeFmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+// "Dec 21, 2026" / "Dec 21, 2026, 4:05 PM" in the reader's locale.
+export const formatDate = (iso) => dateFmt.format(new Date(iso))
+export const formatDateTime = (iso) => dateTimeFmt.format(new Date(iso))
