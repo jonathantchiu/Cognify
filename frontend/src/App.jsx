@@ -2,7 +2,10 @@ import { useState, useEffect } from 'react'
 import * as api from './api'
 import { useTheme } from './hooks/useTheme'
 import { useKeydown, isTypingTarget } from './hooks/useKeydown'
-import TopBar from './components/TopBar'
+import TopNav from './components/TopNav'
+import { useLocalStorage } from './hooks/useLocalStorage'
+import { resolveTheme } from './lib/noteTheme'
+import Icon from './components/Icon'
 import ErrorBanner from './components/ErrorBanner'
 import NoteForm from './components/NoteForm'
 import NotesList from './components/NotesList'
@@ -23,6 +26,15 @@ function App() {
 
   const { theme, toggleTheme } = useTheme()
   const [editingNote, setEditingNote] = useState(false)
+  const [noteThemes, setNoteThemes] = useLocalStorage('note-themes', {})
+  const themeFor = (id) => resolveTheme(noteThemes[id], id)
+  const setNoteTheme = (id, key) => setNoteThemes((t) => ({ ...t, [id]: key }))
+
+  const navigate = (v, tab) => {
+    setView(v)
+    if (tab) setListTab(tab)
+    window.scrollTo({ top: 0 })
+  }
 
   useKeydown((e) => {
     const inInput = isTypingTarget()
@@ -36,6 +48,14 @@ function App() {
         setView('list')
         e.preventDefault()
       }
+      return
+    }
+
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+
+    if (e.key.toLowerCase() === 'n' && view !== 'create') {
+      navigate('create')
+      e.preventDefault()
       return
     }
 
@@ -95,6 +115,7 @@ function App() {
     try {
       setSelectedNote(await api.notes.get(noteId))
       setView('detail')
+      window.scrollTo({ top: 0 })
     } catch (e) {
       setError(e.message)
     }
@@ -131,6 +152,7 @@ function App() {
     try {
       setSelectedGroup(await api.groups.get(groupId))
       setView('group-detail')
+      window.scrollTo({ top: 0 })
     } catch (e) {
       setError(e.message)
     }
@@ -160,60 +182,85 @@ function App() {
 
   return (
     <div className="app">
-      <a href="#main" className="skip-link">Skip to content</a>
-      <TopBar
+      <a href="#main" className="skip-link">Skip to Content</a>
+
+      <TopNav
         view={view}
         listTab={listTab}
         theme={theme}
-        onNavigate={(v, tab) => { setView(v); if (tab) setListTab(tab) }}
+        noteCount={notes.length}
+        groupCount={groups.length}
+        onNavigate={navigate}
         onToggleTheme={toggleTheme}
       />
 
-      <ErrorBanner message={error} onDismiss={() => setError('')} />
+      <main id="main" className={`main${view === 'list' && listTab === 'notes' ? ' main-wide' : ''}`} tabIndex={-1}>
+        <ErrorBanner message={error} onDismiss={() => setError('')} />
 
-      <main id="main">
-      {/* ── Create view ── */}
-      {view === 'create' && (
-        <section className="section">
-          <h2>Create Note</h2>
-          <NoteForm submitLabel="Save Note" onSubmit={createNote} />
-        </section>
-      )}
+        {view === 'create' && (
+          <section className="page" key="create">
+            <header className="page-head">
+              <button type="button" className="back-link" onClick={() => navigate('list', 'notes')}>
+                <Icon name="back" size={16} /> Notes
+              </button>
+              <h1 className="page-title">New note</h1>
+              <p className="page-sub">You can generate flashcards, a quiz and a study plan after saving.</p>
+            </header>
+            <NoteForm submitLabel="Save Note" onSubmit={createNote} onCancel={() => navigate('list', 'notes')} />
+          </section>
+        )}
 
-      {view === 'list' && listTab === 'notes' && (
-        <NotesList
-          notes={notes}
-          groupCount={groups.length}
-          onOpen={openNote}
-          onDelete={deleteNote}
-          onCreateGroup={createGroup}
-        />
-      )}
+        {view === 'list' && listTab === 'notes' && (
+          <NotesList
+            key="notes"
+            notes={notes}
+            groupCount={groups.length}
+            onOpen={openNote}
+            onDelete={deleteNote}
+            onCreate={() => navigate('create')}
+            onCreateGroup={createGroup}
+            themeFor={themeFor}
+            onSetTheme={setNoteTheme}
+          />
+        )}
 
-      {view === 'list' && listTab === 'groups' && (
-        <GroupsList groups={groups} onOpen={openGroup} onDelete={deleteGroup} />
-      )}
+        {view === 'list' && listTab === 'groups' && (
+          <GroupsList
+            key="groups"
+            groups={groups}
+            onOpen={openGroup}
+            onDelete={deleteGroup}
+            onGoToNotes={() => navigate('list', 'notes')}
+            themeFor={themeFor}
+          />
+        )}
 
-      {view === 'detail' && selectedNote && (
-        <NoteDetail
-          note={selectedNote}
-          editing={editingNote}
-          onEditToggle={() => setEditingNote((v) => !v)}
-          onSave={updateNote}
-          onDelete={() => deleteNote(selectedNote.id)}
-          onBack={() => setView('list')}
-          onError={setError}
-        />
-      )}
+        {view === 'detail' && selectedNote && (
+          <NoteDetail
+            key={`note-${selectedNote.id}`}
+            note={selectedNote}
+            editing={editingNote}
+            onEditToggle={() => setEditingNote((v) => !v)}
+            onSave={updateNote}
+            onDelete={() => deleteNote(selectedNote.id)}
+            onBack={() => navigate('list', 'notes')}
+            onError={setError}
+            theme={themeFor(selectedNote.id)}
+            onSetTheme={(key) => setNoteTheme(selectedNote.id, key)}
+          />
+        )}
 
-      {view === 'group-detail' && selectedGroup && (
-        <GroupDetail
-          group={selectedGroup}
-          onDelete={() => deleteGroup(selectedGroup.id)}
-          onBack={() => setView('list')}
-          onError={setError}
-        />
-      )}
+        {view === 'group-detail' && selectedGroup && (
+          <GroupDetail
+            key={`group-${selectedGroup.id}`}
+            group={selectedGroup}
+            onDelete={() => deleteGroup(selectedGroup.id)}
+            onBack={() => navigate('list', 'groups')}
+            onOpenNote={openNote}
+            themeFor={themeFor}
+            onError={setError}
+          />
+        )}
       </main>
     </div>
   )

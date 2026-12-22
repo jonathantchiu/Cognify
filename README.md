@@ -4,36 +4,50 @@ An AI-powered study tool that converts student notes into flashcards, quizzes, a
 
 ## Screenshots
 
+**Note spiral**: scroll, drag or use the arrow keys to turn through your notes. Each note keeps its own paper colour.
+
 <p align="center">
-  <img src="screenshots/notes.jpg" width="700" alt="Notes view">
+  <img src="screenshots/notes_spiral.jpg" width="800" alt="Notes arranged on a 3D spiral with a detail card for the selected note">
 </p>
 
 <p align="center">
-  <img src="screenshots/note_creation.jpg" width="700" alt="Note creation">
+  <img src="screenshots/notes_spiral_dark.jpg" width="800" alt="Note spiral in dark mode">
+</p>
+
+**Grid view and grouping**: switch to a grid, select 2 or more notes and bundle them into a group.
+
+<p align="center">
+  <img src="screenshots/notes_grid.jpg" width="800" alt="Notes shown as coloured index cards in a grid">
 </p>
 
 <p align="center">
-  <img src="screenshots/note_preview.jpg" width="700" alt="Note preview">
+  <img src="screenshots/notes_grouping.jpg" width="800" alt="Selecting notes to create a group">
 </p>
 
 <p align="center">
-  <img src="screenshots/groups.jpg" width="700" alt="Groups view">
+  <img src="screenshots/groups.jpg" width="800" alt="Groups view">
+</p>
+
+**Writing and studying a note**
+
+<p align="center">
+  <img src="screenshots/note_creation.jpg" width="800" alt="Creating a new note">
 </p>
 
 <p align="center">
-  <img src="screenshots/notes_grouping.jpg" width="700" alt="Notes grouping">
+  <img src="screenshots/note_preview.jpg" width="800" alt="Note page with a coloured header and study tools">
 </p>
 
 <p align="center">
-  <img src="screenshots/flashcard_practice.jpg" width="700" alt="Flashcard practice">
+  <img src="screenshots/flashcard_practice.jpg" width="800" alt="Flashcard practice with a flipped card">
 </p>
 
 <p align="center">
-  <img src="screenshots/quiz_practice.jpg" width="700" alt="Quiz practice">
+  <img src="screenshots/quiz_practice.jpg" width="800" alt="Multiple-choice quiz">
 </p>
 
 <p align="center">
-  <img src="screenshots/plan_practice.jpg" width="700" alt="Study plan">
+  <img src="screenshots/plan_practice.jpg" width="800" alt="7-day study plan with checked-off tasks">
 </p>
 
 ## Tech Stack
@@ -132,13 +146,16 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions. `make help` lists shortc
 
 ## Features
 
-- **Notes** -- Create, edit, search, sort, and delete notes; word/character counter; edit history timestamps
+- **Note spiral** -- Browse notes on a 3D spiral (scroll, drag, arrow keys, or the index rail), or switch to a grid view
+- **Note colours** -- Pick one of 8 paper colours per note; used on cards, the note header and group previews (saved in the browser)
+- **Notes** -- Create, edit, search, sort, and delete notes; word/character counter; edit history timestamps; unsaved-changes warning
 - **Groups** -- Combine 2+ notes into a group and generate study material across all of them
 - **Flashcards** -- AI-generated flashcard sets with a flip-card study view, shuffle, and keyboard navigation
 - **Quizzes** -- Multiple-choice quizzes with per-question reveal, reveal-all, and a final score
 - **Study Plans** -- 7-day plans with checkable tasks and a progress bar (progress persists per note/group)
 - **Persistence** -- Every generation is stored; the latest is reloaded automatically and full history is available via the API
-- **Dark mode**, keyboard shortcuts (`E` edit, `Esc` back, `←`/`→`/`Space` in flashcards, `S` shuffle)
+- **Light (cream) and dark themes**, keyboard shortcuts (`N` new note, `/` search, `E` edit, `Esc` back, `⌘/Ctrl+Enter` save, `↑`/`↓` turn the spiral, `←`/`→`/`Space` in flashcards, `S` shuffle)
+- **Accessible** -- Real buttons and form controls, visible focus styles, keyboard-operable tabs and spiral, reduced-motion support
 
 ## API
 
@@ -179,9 +196,9 @@ Cognify/
 │   ├── src/
 │   │   ├── App.jsx        # View routing + data loading
 │   │   ├── api.js         # Backend client
-│   │   ├── components/    # TopBar, NotesList, NoteDetail, study/ (Flashcards, Quiz, Plan)
-│   │   ├── hooks/         # useTheme, useKeydown, useLocalStorage
-│   │   ├── lib/           # Pure helpers (unit-tested with vitest)
+│   │   ├── components/    # TopNav, NotesList, NoteSpiral, NoteDetail, study/ (Flashcards, Quiz, Plan)
+│   │   ├── hooks/         # useTheme, useKeydown, useLocalStorage, useUnsavedWarning
+│   │   ├── lib/           # Pure helpers incl. note colour themes (unit-tested with vitest)
 │   │   ├── App.css        # Styles
 │   │   └── main.jsx       # Entry point
 │   ├── Dockerfile

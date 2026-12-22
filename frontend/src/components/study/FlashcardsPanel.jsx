@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { shuffle } from '../../lib/shuffle'
 import { useKeydown, isTypingTarget } from '../../hooks/useKeydown'
+import Icon from '../Icon'
+import GeneratePrompt from './GeneratePrompt'
 
-export default function FlashcardsPanel({ flashcards, loading, title, onGenerate, onClear }) {
+export default function FlashcardsPanel({ flashcards, loading, onGenerate, onClear }) {
   const [studyMode, setStudyMode] = useState(false)
   const [index, setIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
@@ -29,13 +31,17 @@ export default function FlashcardsPanel({ flashcards, loading, title, onGenerate
 
   useKeydown((e) => {
     if (!studyMode || total === 0 || isTypingTarget()) return
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    // Let focused buttons handle their own Space/Enter.
+    const onControl = document.activeElement?.tagName === 'BUTTON' &&
+      !document.activeElement.classList.contains('flashcard')
     if (e.key === 'ArrowLeft') {
       goTo(index - 1)
       e.preventDefault()
     } else if (e.key === 'ArrowRight') {
       goTo(index + 1)
       e.preventDefault()
-    } else if (e.key === ' ' || e.key === 'Enter') {
+    } else if ((e.key === ' ' || e.key === 'Enter') && !onControl) {
       setFlipped((f) => !f)
       e.preventDefault()
     } else if (e.key.toLowerCase() === 's') {
@@ -44,35 +50,47 @@ export default function FlashcardsPanel({ flashcards, loading, title, onGenerate
     }
   })
 
-  if (!flashcards) {
+  if (!flashcards || loading) {
     return (
-      <button className="btn btn-primary" onClick={onGenerate} disabled={loading}>
-        {loading ? 'Generating…' : 'Generate Flashcards'}
-      </button>
+      <GeneratePrompt
+        icon="cards"
+        title="Flashcards"
+        text="Turn this material into question-and-answer cards you can flip through."
+        label="Generate Flashcards"
+        loading={loading}
+        onGenerate={onGenerate}
+      />
     )
   }
 
-  if (total === 0) return <p className="empty">No flashcards returned.</p>
+  if (total === 0) {
+    return (
+      <div className="gen-prompt">
+        <p className="gen-text">No flashcards came back. Try generating again, or add more detail to the note.</p>
+        <button type="button" className="btn btn-primary" onClick={onGenerate}>Try Again</button>
+      </div>
+    )
+  }
 
   if (!studyMode) {
     return (
-      <div className="set-card">
-        <div className="set-card-top">
-          <div className="set-card-info">
-            <span className="set-card-badge">{total} cards</span>
-            <h3 className="set-card-title">{title}</h3>
-            <span className="set-card-meta">Flashcard set &middot; Ready to study</span>
-          </div>
-          <button className="btn btn-secondary" onClick={() => { setStudyMode(true); goTo(0) }}>
-            Preview
-          </button>
+      <div className="set-hero">
+        <div className="set-hero-copy">
+          <h3 className="gen-title">{total} flashcards</h3>
+          <p className="gen-text set-hero-first">{deck[0].question}</p>
         </div>
-        <button
-          className="btn btn-secondary btn-sm"
-          onClick={() => { setStudyMode(false); setOrder(null); goTo(0); onClear() }}
-        >
-          Regenerate
-        </button>
+        <div className="set-hero-actions">
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => { setStudyMode(true); goTo(0) }}>
+              Study Cards
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => { setStudyMode(false); setOrder(null); goTo(0); onClear() }}
+            >
+              <Icon name="refresh" size={16} /> Regenerate
+            </button>
+        </div>
       </div>
     )
   }
@@ -80,59 +98,72 @@ export default function FlashcardsPanel({ flashcards, loading, title, onGenerate
   const card = deck[index]
 
   return (
-    <div className="flashcard-study">
-      <div className="flashcard-progress">
-        <span>{index + 1} / {total}{order && ' · shuffled'}</span>
-        <div className="flashcard-progress-actions">
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={order ? restoreOrder : reshuffle}
-            title="Shuffle (S)"
-          >
-            {order ? 'Unshuffle' : 'Shuffle'}
-          </button>
-          <button className="btn btn-secondary btn-sm" onClick={() => setStudyMode(false)}>
-            &larr; Back to set
-          </button>
-        </div>
-      </div>
-
-      <div
-        className={`flashcard-container${flipped ? ' flipped' : ''}`}
-        onClick={() => setFlipped((f) => !f)}
-        role="button"
-        tabIndex={0}
-        aria-label={flipped ? 'Show question' : 'Show answer'}
-        aria-pressed={flipped}
-      >
-        <div className="flashcard-inner">
-          <div className="flashcard-face flashcard-front">
-            <div className="flashcard-content-area">
-              <span className="flashcard-label">Question</span>
-              <h3 className="flashcard-text">{card.question}</h3>
-            </div>
-            <div className="flashcard-action-strip">
-              <span>Tap to reveal answer</span>
-            </div>
-          </div>
-          <div className="flashcard-face flashcard-back">
-            <div className="flashcard-content-area">
-              <span className="flashcard-label">Answer</span>
-              <h3 className="flashcard-text">{card.answer}</h3>
-            </div>
-            <div className="flashcard-action-strip">
-              <span>Tap to see question</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="flashcard-nav">
-        <button className="btn btn-secondary" disabled={index === 0} onClick={() => goTo(index - 1)}>
-          &larr; Previous
+    <div className="flash-study">
+      <div className="flash-top">
+        <button type="button" className="back-link" onClick={() => setStudyMode(false)}>
+          <Icon name="back" size={16} /> Deck
         </button>
-        <button className="btn btn-primary" disabled={index === total - 1} onClick={() => goTo(index + 1)}>
-          Next &rarr;
+        <span className="flash-count">
+          <strong>{index + 1}</strong>&thinsp;/&thinsp;{total}
+          {order && <span className="flash-shuffled">· shuffled</span>}
+        </span>
+        <button
+          type="button"
+          className={`btn btn-sm ${order ? 'btn-active' : 'btn-ghost'}`}
+          onClick={order ? restoreOrder : reshuffle}
+          aria-pressed={!!order}
+          title="Shuffle (S)"
+        >
+          <Icon name="shuffle" size={16} /> {order ? 'Unshuffle' : 'Shuffle'}
+        </button>
+      </div>
+
+      <div className="flash-progress" aria-hidden="true">
+        <span style={{ transform: `scaleX(${(index + 1) / total})` }} />
+      </div>
+
+      <div className="flash-stage">
+        <button
+          type="button"
+          className={`flashcard${flipped ? ' flipped' : ''}`}
+          onClick={() => setFlipped((f) => !f)}
+          aria-label={flipped ? `Answer: ${card.answer}. Show question` : `Question: ${card.question}. Show answer`}
+          aria-pressed={flipped}
+        >
+          <span className="flashcard-inner" key={`${order ? 's' : 'o'}-${index}`}>
+            <span className="flashcard-face flashcard-front">
+              <span className="flashcard-label">Question</span>
+              <span className="flashcard-text">{card.question}</span>
+              <span className="flashcard-hint">Click or press Space to reveal</span>
+            </span>
+            <span className="flashcard-face flashcard-back">
+              <span className="flashcard-label">Answer</span>
+              <span className="flashcard-text">{card.answer}</span>
+              <span className="flashcard-hint">Click or press Space to flip back</span>
+            </span>
+          </span>
+        </button>
+      </div>
+
+      <div className="flash-nav">
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={index === 0}
+          onClick={() => goTo(index - 1)}
+        >
+          <Icon name="arrowLeft" size={16} /> Previous
+        </button>
+        <span className="hint-kbd" aria-hidden="true">
+          <kbd>←</kbd><kbd>→</kbd> navigate · <kbd>Space</kbd> flip · <kbd>S</kbd> shuffle
+        </span>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={index === total - 1}
+          onClick={() => goTo(index + 1)}
+        >
+          Next <Icon name="arrowRight" size={16} />
         </button>
       </div>
     </div>
